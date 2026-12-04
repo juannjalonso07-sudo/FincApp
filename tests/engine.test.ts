@@ -219,3 +219,12 @@ describe('migración 0004', () => {
     await expect(asUser(db, OWNER, `insert into consents(user_id, doc, version) values ('${MGR}', 'terminos', '2026-11')`)).rejects.toThrow()
   })
 })
+
+describe('envío automático', () => {
+  it('un cambio local se envía solo en ~1 s, sin esperar la vuelta de 30 s', async () => {
+    const d = await mk(OWNER); d.eng.start(60_000); await new Promise((r) => setTimeout(r, 300))
+    await d.store.patch('tarea', uuidv7(), { t: 'auto' }); expect(await d.store.pendingCount()).toBe(1)
+    await new Promise((r) => setTimeout(r, 2500))
+    expect(await d.store.pendingCount()).toBe(0); d.eng.stop()
+  }, 10_000)
+})

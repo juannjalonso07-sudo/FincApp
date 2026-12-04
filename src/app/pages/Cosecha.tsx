@@ -32,7 +32,7 @@ export function Cosecha({ preset }: Nav) {
     if (saving.current) return; saving.current = true
     try {
     await store.patch('cosecha', uuidv7(), { cu, fecha, dest: d, n: Number(n), kgBin: Number(kg.replace(',', '.')), carencia: chk?.dentro ? { motivo: motivo.trim(), libre: chk.L!.fecha } : null, cuadrilla: cuadrilla || null })
-    setOk(`Cosecha guardada: ${Number(n)} bines, ${(Number(n) * Number(kg.replace(',', '.'))).toLocaleString('es-AR')} kg.`); setStep(0); setMotivo('')
+    setOk(`Cosecha guardada: ${Number(n)} bines, ${(Number(n) * Number(kg.replace(',', '.'))).toLocaleString('es-AR')} kg.`); setStep(0); setMotivo(''); setErr(null)
     } finally { saving.current = false }
   }
   const hist = [...cos].sort((a, b) => (a.f.fecha < b.f.fecha ? 1 : -1)).slice(0, 15)
@@ -41,7 +41,7 @@ export function Cosecha({ preset }: Nav) {
       {step === 0 && <><div className="chips">{fincas.map((f) => <button key={f.id} className={`chip ${cu === f.id ? 'on' : ''}`} aria-pressed={cu === f.id} onClick={() => setCu(f.id)}>{f.f.n}</button>)}</div>{!fincas.length && <Empty>Primero cargá una finca en “Fincas”.</Empty>}</>}
       {step === 1 && <>{cuads.length > 0 && <Field label="Cuadrilla (opcional)"><select value={cuadrilla} onChange={(e) => setCuadrilla(e.target.value)}><option value="">Sin cuadrilla</option>{cuads.filter((q) => q.f.activa).map((q) => <option key={q.id} value={q.id}>{q.f.n}</option>)}</select></Field>}<div className="two"><Field label="Fecha"><input type="date" max={todayISO()} value={fecha} onChange={(e) => setFecha(e.target.value)} /></Field><Field label="Destino"><select value={dest || finca?.f.dest} onChange={(e) => setDest(e.target.value as Dest)}>{Object.entries(DEST).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
         <Field label="Bines cosechados"><input inputMode="numeric" value={n} onChange={(e) => setN(e.target.value)} /></Field><Field label="Kilos por bin"><input inputMode="decimal" value={kg} onChange={(e) => { kgTouched.current = true; setKg(e.target.value) }} /></Field></div>
-        <p className="muted small">Ya vienen cargados los valores de tu última cosecha.</p></>}
+        {last && <p className="muted small">Ya vienen cargados los kilos por bin de tu última cosecha.</p>}</>}
       {step === 2 && <><h2>Revisá antes de guardar</h2><p><strong>{finca?.f.n}</strong> · {fmtDate(fecha)} · {DEST[d]} · {n} bines × {kg} kg = <strong>{(Number(n) * Number(kg.replace(',', '.'))).toLocaleString('es-AR')} kg</strong></p>
         {chk?.dentro ? <div className="banner warn" role="alert"><strong>Atención: esta finca está en carencia hasta el {fmtDate(chk.L!.fecha)}</strong> ({chk.L!.producto}). Cosechar ahora puede hacer rechazar la fruta.<Field label="Si igual cosechás, ¿por qué?"><input value={motivo} onChange={(e) => setMotivo(e.target.value)} maxLength={200} /></Field></div> : <p className="ok">La finca está libre: no hay carencia vigente.</p>}</>}
       {err && <p className="err" role="alert">{err}</p>}{ok && <p className="ok" role="status">{ok}</p>}

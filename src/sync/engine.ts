@@ -72,7 +72,12 @@ export class SyncEngine {
     }
     // Contadores con un pequeño retardo: cargar 100 cuadros no dispara 100 lecturas de la cola.
     let t: ReturnType<typeof setTimeout> | null = null
-    this.stopFns.push(this.store.subscribe(() => { if (t) clearTimeout(t); t = setTimeout(() => { t = null; if (!this.stopped) void this.refreshCounts() }, 150) }), () => { if (t) clearTimeout(t) })
+    // Después de un cambio local se envía enseguida (1 s de espera para juntar varios), sin esperar la vuelta de 30 s.
+    this.stopFns.push(this.store.subscribe(() => { if (t) clearTimeout(t); t = setTimeout(async () => {
+      t = null; if (this.stopped) return
+      await this.refreshCounts()
+      if (this.info.pending > 0 && !this.running && this.info.status !== 'auth' && (typeof navigator === 'undefined' || navigator.onLine !== false)) kick()
+    }, 1000) }), () => { if (t) clearTimeout(t) })
     void loop()
   }
   stop() { this.stopped = true; if (this.timer) clearTimeout(this.timer); this.stopFns.forEach((f) => f()); this.stopFns = [] }
