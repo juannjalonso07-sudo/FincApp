@@ -1,5 +1,5 @@
 # Publica la PWA en GitHub Pages (https://<usuario>.github.io/<repo>/) para instalarla en el celular.
-# Requisitos: Settings → Pages → Source: "GitHub Actions"; y los secrets VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY.
+# Requisitos: Settings → Pages → Source: "GitHub Actions"; y los secrets VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY (y VITE_ESRI_KEY para el mapa en alta definición).
 name: Publicar PWA
 on:
   push: { branches: [main] }
@@ -21,6 +21,7 @@ jobs:
           VITE_BASE: /${{ github.event.repository.name }}/
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          VITE_ESRI_KEY: ${{ secrets.VITE_ESRI_KEY }}
           VITE_PRO_PRICE_ARS: ${{ vars.VITE_PRO_PRICE_ARS }}
           VITE_CONTACT_EMAIL: ${{ vars.VITE_CONTACT_EMAIL }}
           VITE_LEGAL_NAME: ${{ vars.VITE_LEGAL_NAME }}

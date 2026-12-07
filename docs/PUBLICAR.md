@@ -14,8 +14,17 @@
    npx supabase functions deploy cuenta-borrar
    npx supabase functions deploy mp-webhook --no-verify-jwt
    npx supabase functions deploy precios-mcba --no-verify-jwt
+   npx supabase functions deploy piche
    ```
-5. **Programar tareas** (Integrations → Cron, o SQL con `pg_cron` + `pg_net`): ver `docs/PRECIOS.md` y la limpieza semanal `select purge_op_log();`.
+5. **Piche (asistente de IA)**: necesita una clave de la API de Anthropic. Es una cuenta aparte del plan de claude.ai y se paga por uso.
+   1. Entrá a https://console.anthropic.com y creá la organización "FincApp".
+   2. *Billing*: cargá saldo prepago (por ej. 10 USD). Cuando se termina, Piche deja de responder; nunca se cobra de más.
+   3. *Limits*: poné un tope de gasto mensual (por ej. 20 USD).
+   4. *API keys* → *Create key* → nombre "FincApp Piche". Copiala (se ve una sola vez).
+   5. En Supabase: *Edge Functions → Secrets → Add new secret*: nombre `ANTHROPIC_API_KEY`, valor la clave. (O con la CLI: `npx supabase secrets set ANTHROPIC_API_KEY=sk-ant-...`.) La clave nunca va en la app ni en el repo.
+   6. Publicá la función: `npx supabase functions deploy piche`.
+   Topes por empresa: Gratis 5 consultas por mes, Pro 300 (`public.piche_limite` y `src/plans/plans.ts`). Cada consulta con Claude Opus 5.5 cuesta entre 1 y 2 centavos de dólar; si busca en internet, unos 3 a 4.
+6. **Programar tareas** (Integrations → Cron, o SQL con `pg_cron` + `pg_net`): ver `docs/PRECIOS.md` y la limpieza semanal `select purge_op_log();`.
 
 ## 2. App web / PWA para celulares (GitHub Pages)
 1. Subí el proyecto a un repositorio de GitHub (por ej. `fincapp`).

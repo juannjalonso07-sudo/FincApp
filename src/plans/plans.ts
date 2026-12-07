@@ -2,8 +2,8 @@ export type Plan = 'free' | 'pro'
 export type Role = 'owner' | 'manager'
 
 export const PLAN_INFO = {
-  free: { name: 'Gratis', maxFincas: 1, regionalPrices: false, exportReports: false },
-  pro: { name: 'Pro', maxFincas: Infinity, regionalPrices: true, exportReports: true },
+  free: { name: 'Gratis', maxFincas: 1, regionalPrices: false, exportReports: false, pichePorMes: 5 },
+  pro: { name: 'Pro', maxFincas: Infinity, regionalPrices: true, exportReports: true, pichePorMes: 300 },   // mismo tope que public.piche_limite
 } as const
 
 export type Feature = 'regionalPrices' | 'exportReports'

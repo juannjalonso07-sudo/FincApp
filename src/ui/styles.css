@@ -309,3 +309,44 @@ a.nav{text-decoration:none}
   .side.open .nav{flex:0 0 calc(25% - 2px)}
   .more-scrim{display:block;position:fixed;inset:0;z-index:5;background:rgb(10 20 15 / .35);animation:fade var(--d2) var(--ease)}
 }
+
+/* ---------- Inicio: resumen ---------- */
+.home{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:var(--s4);align-items:start}
+.home-col{display:grid;gap:var(--s4);min-width:0}.home .card{margin:0}
+.home-hoy .between,.home-car .between{margin-bottom:var(--s2)}.home-hoy h2,.home-car h2{margin:0}
+.avisos,.movs{list-style:none;padding:0;margin:0;display:grid;gap:var(--s2)}
+.aviso,.movs button{width:100%;min-height:52px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:var(--s3);align-items:center;text-align:left;font:inherit;color:var(--ink);background:var(--surface2);border:0;border-left:4px solid var(--line);border-radius:var(--r-sm);padding:var(--s2) var(--s3);cursor:pointer;transition:background-color var(--d2),transform var(--d2) var(--ease)}
+.aviso:hover:not(:disabled),.movs button:hover{transform:translateX(2px);background:var(--accent-soft)}
+.aviso:disabled{cursor:default;opacity:1}
+.aviso.bad{border-left-color:var(--bad);background:var(--bad-soft)}.aviso.warn{border-left-color:var(--warn);background:var(--warn-soft)}
+.aviso.ok{border-left-color:var(--ok);background:var(--ok-soft)}.aviso.info{border-left-color:var(--accent)}
+.av-i{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--surface);color:var(--accent)}
+.aviso.bad .av-i{color:var(--bad)}.aviso.warn .av-i{color:var(--warn)}.aviso.ok .av-i{color:var(--ok)}
+.av-t{display:grid;min-width:0}.av-t strong{font-weight:650;font-size:var(--fs-sm)}.av-t small{color:var(--ink2);font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.av-go{font-size:22px;color:var(--muted);line-height:1}
+.movs button{background:transparent;border-left:0;min-height:48px;padding:var(--s2) 0;border-bottom:1px dashed var(--line);border-radius:0}.movs li:last-child button{border-bottom:0}
+.movs .av-i{background:var(--surface2);width:30px;height:30px}.mv-f{font-size:12px;color:var(--muted);white-space:nowrap}
+.home-car .flist{margin-bottom:0}.home-clima .card{margin:0}.home-clima .wxd{margin-bottom:var(--s2)}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:var(--s2);margin:0 0 var(--s3)}
+.stats>div{display:grid;gap:2px;padding:var(--s3);border-radius:var(--r-sm);background:var(--surface2)}
+.stats b{font-variant-numeric:lining-nums proportional-nums;font-size:var(--fs-lg);font-weight:750;letter-spacing:-.02em;line-height:1.15}
+.stats span{font-size:12.5px;color:var(--muted)}.stats .wide{grid-column:1/-1}.stats .warn{background:var(--warn-soft)}.stats .warn b{color:var(--warn)}
+@media (max-width:860px){
+  .home{display:flex;flex-direction:column;align-items:stretch}.home-col{display:contents}
+  .home-hoy{order:1}.home-clima{order:2}.home-car{order:3}.home-temp{order:4}.home-mov{order:5}
+  .home-page .pagehead .quick{width:100%}.home-page .pagehead .quick .btn{flex:1}
+}
+/* ---------- Piche: chat con el asistente ---------- */
+.chat{display:flex;flex-direction:column;gap:var(--s3);min-height:240px;max-height:min(62vh,640px);overflow-y:auto}
+.chat-vacio{margin:auto 0}.chat-vacio .chips{margin-top:var(--s3)}.chat-vacio .chip{text-align:left;white-space:normal;height:auto;padding:8px 12px}
+.burbuja{max-width:88%;padding:10px 14px;border-radius:16px;line-height:1.5;animation:pop var(--d2) var(--ease-spring) both;overflow-wrap:anywhere}
+.burbuja p{margin:0 0 6px}.burbuja p:last-child{margin-bottom:0}.burbuja ul,.burbuja ol{margin:4px 0 8px;padding-left:20px}.burbuja li{margin:2px 0}
+.burbuja.yo{align-self:flex-end;background:var(--primary);color:var(--primary-ink);border-bottom-right-radius:4px;white-space:pre-wrap}
+.burbuja.piche{align-self:flex-start;background:var(--surface2);border:1px solid var(--line);border-bottom-left-radius:4px}
+.pensando{display:flex;align-items:center;gap:5px}.pensando em{margin-left:6px;color:var(--muted);font-style:normal;font-size:var(--fs-sm)}
+.pensando span{width:7px;height:7px;border-radius:50%;background:var(--muted);animation:latido 1s var(--ease) infinite}
+.pensando span:nth-child(2){animation-delay:.15s}.pensando span:nth-child(3){animation-delay:.3s}
+@keyframes latido{0%,100%{opacity:.3;transform:translateY(0)}50%{opacity:1;transform:translateY(-3px)}}
+.chat-input{display:flex;gap:var(--s2);align-items:flex-end;margin:var(--s3) 0 var(--s2)}
+.chat-input textarea{resize:none;min-height:48px;max-height:160px}.chat-input .btn{min-width:48px;min-height:48px}
+@media (prefers-reduced-motion:reduce){.burbuja,.pensando span{animation:none}}
