@@ -19,6 +19,8 @@ const P: Record<string, string> = {
   salir: 'M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l4-4-4-4M14 12H4',
   sol: 'M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4',
   luna: 'M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z',
+  piche: 'M3 16a8 7 0 0 1 16 0zM7.5 10.5V16M11 9v7M14.5 10.5V16M18.5 13.5 22 12l-1 3.5M5.5 16v2.5M16.5 16v2.5',
+  enviar: 'M4 12 20 4l-4 16-4-6.5zM12 13.5 20 4',
   sync: 'M20 11a8 8 0 0 0-14.3-4.9L4 8M4 4v4h4M4 13a8 8 0 0 0 14.3 4.9L20 16M20 20v-4h-4',
 }
 export function Icon({ n, size = 18 }: { n: keyof typeof P | string; size?: number }) {

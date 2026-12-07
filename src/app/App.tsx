@@ -17,6 +17,7 @@ import { Mapa } from './pages/Mapa'
 import { Entregas } from './pages/Entregas'
 import { Cuadrillas } from './pages/Cuadrillas'
 import { Reportes } from './pages/Reportes'
+import { Piche } from './pages/Piche'
 import { Copias, Cuenta, Miembros, PlanPage } from './pages/Cuenta'
 import { Legal, LegalLinks } from './pages/Legal'
 import { go, href, useRoute } from './router'
@@ -100,7 +101,7 @@ function OrgSetup() {
 }
 
 const PAGES: { k: string; t: string; main?: boolean; sec?: 'op' | 'cuenta' }[] = [
-  { k: 'inicio', t: 'Inicio', main: true }, { k: 'mapa', t: 'Mapa', main: true }, { k: 'fincas', t: 'Fincas' }, { k: 'curacion', t: 'Curación', main: true }, { k: 'cosecha', t: 'Cosecha', main: true },
+  { k: 'inicio', t: 'Inicio', main: true }, { k: 'piche', t: 'Piche', main: true }, { k: 'mapa', t: 'Mapa', main: true }, { k: 'fincas', t: 'Fincas' }, { k: 'curacion', t: 'Curación', main: true }, { k: 'cosecha', t: 'Cosecha', main: true },
   { k: 'entregas', t: 'Entregas' }, { k: 'riego', t: 'Riego' }, { k: 'cuadrillas', t: 'Cuadrillas' }, { k: 'tareas', t: 'Tareas' }, { k: 'mercado', t: 'Mercado' }, { k: 'reportes', t: 'Reportes' },
   { k: 'miembros', t: 'Equipo', sec: 'cuenta' }, { k: 'plan', t: 'Plan', sec: 'cuenta' }, { k: 'copias', t: 'Copias', sec: 'cuenta' }, { k: 'cuenta', t: 'Cuenta', sec: 'cuenta' },
 ]
@@ -132,7 +133,7 @@ function Shell() {
       <InviteBanner /><FailedNotice />
       <div key={page + (route.params.f ?? '')}>
         {page === 'inicio' && <Inicio {...nav} />}{page === 'mapa' && <Mapa {...nav} />}{page === 'fincas' && <Fincas {...nav} />}{page === 'curacion' && <Curacion {...nav} />}{page === 'cosecha' && <Cosecha {...nav} />}
-        {page === 'entregas' && <Entregas {...nav} />}{page === 'riego' && <Riego {...nav} />}{page === 'cuadrillas' && <Cuadrillas />}{page === 'tareas' && <Tareas />}{page === 'mercado' && <Mercado />}{page === 'reportes' && <Reportes {...nav} />}
+        {page === 'entregas' && <Entregas {...nav} />}{page === 'riego' && <Riego {...nav} />}{page === 'cuadrillas' && <Cuadrillas />}{page === 'tareas' && <Tareas />}{page === 'mercado' && <Mercado />}{page === 'reportes' && <Reportes {...nav} />}{page === 'piche' && <Piche />}
         {page === 'miembros' && <Miembros />}{page === 'plan' && <PlanPage />}{page === 'copias' && <Copias />}{page === 'cuenta' && <Cuenta />}
       </div>
       <footer className="foot"><LegalLinks /></footer>
