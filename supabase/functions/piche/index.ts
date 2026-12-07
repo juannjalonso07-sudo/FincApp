@@ -45,11 +45,12 @@ Deno.serve(async (req) => {
 async function preguntar(mensajes: { role: 'user' | 'assistant'; content: string }[], leer: (tipo: Entidad) => Promise<string>): Promise<string> {
   const client = new Anthropic({ apiKey: env('ANTHROPIC_API_KEY') })
   const messages: Anthropic.Beta.BetaMessageParam[] = mensajes.map((m) => ({ role: m.role, content: m.content }))
+  const hoy = new Date().toLocaleDateString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
   for (let vuelta = 0; vuelta < MAX_VUELTAS; vuelta++) {
     const r = await client.beta.messages.create({
       model: MODELO,
       max_tokens: 16000,
-      system: [{ type: 'text', text: SISTEMA, cache_control: { type: 'ephemeral' } }],
+      system: [{ type: 'text', text: SISTEMA, cache_control: { type: 'ephemeral' } }, { type: 'text', text: `Hoy es ${hoy}, hora de Argentina.` }],
       output_config: { effort: 'medium' },
       betas: ['server-side-fallback-2026-07-01'],
       fallbacks: 'default',
