@@ -11,7 +11,7 @@ describe('webhook de Mercado Pago', () => {
     const ts = String(Math.floor(Date.now() / 1000)), v1 = await sign('s3cr3t', `id:abc123;request-id:req-1;ts:${ts};`)
     const base = { requestId: 'req-1', dataId: 'ABC123', secret: 's3cr3t', toleranceSec: 600 }
     expect(await verifyMpSignature({ ...base, signature: `ts=${ts},v1=${v1}` })).toBe(true)
-    expect(await verifyMpSignature({ ...base, signature: `ts=${ts},v1=${v1.replace(/.$/, '0')}` })).toBe(false)
+    expect(await verifyMpSignature({ ...base, signature: `ts=${ts},v1=${v1.slice(0, -1)}${v1.endsWith('0') ? '1' : '0'}` })).toBe(false)   // cambia siempre el último carácter (antes, 1 de cada 16 veces ya terminaba en 0 y el test fallaba)
     expect(await verifyMpSignature({ ...base, signature: null })).toBe(false)
     expect(await verifyMpSignature({ ...base, signature: `ts=${ts},v1=${v1}`, now: Date.now() + 3_600_000 })).toBe(false)
   })
