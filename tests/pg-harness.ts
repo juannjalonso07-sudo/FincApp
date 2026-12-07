@@ -5,11 +5,25 @@ import { dirname, join } from 'node:path'
 
 const here = dirname(fileURLToPath(import.meta.url))
 
-/** Base de datos PostgreSQL real (WASM) con la migración de FincApp y roles de Supabase simulados. */
-export async function makeDb() {
+/** Base vacía con los roles de Supabase simulados, sin migraciones. */
+export async function emptyDb() {
   const db = new PGlite()
-  await db.exec(`create role anon nologin; create role authenticated nologin;`)
-  for (const f of readdirSync(join(here, '../supabase/migrations')).filter((x) => x.endsWith('.sql')).sort()) await db.exec(readFileSync(join(here, '../supabase/migrations', f), 'utf8'))
+  await db.exec(`create role anon nologin; create role authenticated nologin; create role service_role nologin;`)
+  return db
+}
+
+/** Archivos .sql de una carpeta del repo, en orden (las migraciones empiezan con su versión). */
+export const sqlFiles = (dir: string) => readdirSync(join(here, '..', dir)).filter((x) => x.endsWith('.sql')).sort().map((f) => join(here, '..', dir, f))
+
+/** Corre en orden los .sql de una carpeta del repo. */
+export async function runSqlDir(db: PGlite, dir: string) {
+  for (const f of sqlFiles(dir)) await db.exec(readFileSync(f, 'utf8'))
+}
+
+/** Base de datos PostgreSQL real (WASM) con las migraciones de FincApp y roles de Supabase simulados. */
+export async function makeDb() {
+  const db = await emptyDb()
+  await runSqlDir(db, 'supabase/migrations')
   return db
 }
 
