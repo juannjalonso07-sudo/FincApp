@@ -77,8 +77,8 @@ Un plan Pro vencido vuelve a Gratis automáticamente (`plan_expires_at`).
 
 ## 7. Licencias de terceros (para uso comercial)
 - Open-Meteo: la API gratuita es **no comercial** → plan pago al vender.
-- Copernicus Sentinel-2: uso comercial libre con atribución.
-- Imágenes Esri: **no** libres para uso comercial.
+- Mapa: una sola imagen satelital. **Esri con clave propia** de ArcGIS Location Platform (`VITE_ESRI_KEY`): apps comerciales permitidas, gratis hasta 2 M de tiles/mes y después USD 0,15 cada mil; hay que mostrar "Powered by Esri". El servicio de Esri **sin clave** (`server.arcgisonline.com`) no se puede usar comercialmente.
+- Sin clave, el mapa usa Sentinel-2 cloudless 2016 de EOX (CC BY 4.0, uso comercial citando la fuente; 10 m por píxel).
 - React, Vite, Supabase client, idb, Leaflet: MIT/BSD/Apache. Inter: OFL.
 
 ## 8. Puesta en marcha

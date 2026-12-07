@@ -251,7 +251,29 @@ input[aria-invalid=true]{border-color:var(--bad);box-shadow:0 0 0 3px var(--bad-
 .map.drawing{cursor:crosshair}
 .map-hud{position:absolute;left:12px;right:12px;bottom:12px;z-index:500;display:flex;justify-content:space-between;align-items:center;gap:var(--s3);flex-wrap:wrap;padding:var(--s3) var(--s4);border-radius:var(--r-md);background:color-mix(in srgb,var(--surface) 94%,transparent);backdrop-filter:blur(8px);box-shadow:var(--shadow-3);animation:rise var(--d3) var(--ease-spring)}
 .map-hud .quick{margin:0}
-.map-pin span{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:var(--surface);box-shadow:0 2px 8px rgb(0 0 0 / .35);border:2px solid #fff;animation:pop var(--d3) var(--ease-spring) both}
+.map.tracing{cursor:crosshair;touch-action:none}
+.map.editing .leaflet-overlay-pane .leaflet-interactive,.map.editing .map-pin,.map.editing .map-poi:not(.on){pointer-events:none}
+.map.editing .map-pin{opacity:.55}
+/* Pin estilo Google Maps: gota con la fruta y el nombre debajo */
+.map-pin{display:flex;flex-direction:column;align-items:center}
+.map-pin .pin{display:grid;place-items:center;width:36px;height:36px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:var(--pin,var(--brote-500));border:2px solid #fff;box-shadow:0 3px 10px rgb(0 0 0 / .4);animation:pop var(--d3) var(--ease-spring) both}
+.map-pin .pin svg{transform:rotate(45deg);background:#fff;border-radius:50%;padding:2px;width:26px;height:26px}
+.map-pin b{margin-top:4px;white-space:nowrap;font:700 12px var(--font);color:#fff;text-shadow:0 1px 3px rgb(0 0 0 / .9),0 0 2px rgb(0 0 0 / .9)}
+.map-poi span{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--surface);color:var(--text);border:2px solid #fff;box-shadow:0 2px 8px rgb(0 0 0 / .4);transition:transform var(--d2) var(--ease-spring)}
+.map-poi.on span{background:var(--brote-500);color:#fff;transform:scale(1.15)}
+.map-vtx{width:22px;height:22px;border-radius:50%;background:#fff;border:3px solid var(--brote-500);box-shadow:0 1px 4px rgb(0 0 0 / .45);cursor:grab}
+.map-vtx.chico{width:16px!important;height:16px!important;margin:-8px 0 0 -8px!important;border-width:2px}
+.map-vtx.first{background:var(--brote-500);border-color:#fff;animation:pulse 1.4s ease-in-out infinite}
+.map-vtx.on{background:var(--tierra-600);border-color:#fff;transform:scale(1.2)}
+.map-mid span{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:rgb(255 255 255 / .75);color:var(--monte-700,#245442);font:800 15px/1 var(--font);border:1px solid var(--brote-500);cursor:grab}
+.map-fab{position:absolute;right:10px;bottom:84px;z-index:500;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;border:0;background:var(--surface);color:var(--text);box-shadow:var(--shadow-3);cursor:pointer}
+.map-tools{position:absolute;left:10px;top:10px;z-index:500;display:flex;flex-wrap:wrap;gap:4px;padding:4px;border-radius:var(--r-md);background:color-mix(in srgb,var(--surface) 94%,transparent);backdrop-filter:blur(8px);box-shadow:var(--shadow-3);max-width:calc(100% - 70px)}
+.map-tools button{display:flex;align-items:center;gap:6px;min-height:42px;padding:0 12px;border:0;border-radius:calc(var(--r-md) - 4px);background:transparent;color:var(--text);font:600 13px var(--font);cursor:pointer}
+.map-tools button.on{background:var(--brote-500);color:#fff}
+.map-tools button:disabled{opacity:.4;cursor:default}
+@media (max-width:560px){.map-tools button span{display:none}.map-tools button{min-width:44px;justify-content:center}}
+.map-hud .chips{margin:var(--s2) 0}.map-hud small{display:block}
+.map-name{width:100%;min-height:42px;margin-top:4px}
 .leaflet-container{font:inherit}.leaflet-control-attribution{font-size:10px}
 .leaflet-tooltip{font:600 12px var(--font);border-radius:8px}
 .frow .f-n small{display:block;font-weight:500}
