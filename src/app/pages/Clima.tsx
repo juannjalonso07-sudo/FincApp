@@ -27,7 +27,8 @@ export function alertas(D: Daily): Alerta[] {
   return out
 }
 
-export function Clima() {
+/** Pronóstico del campo. Las alertas se pasan a Inicio con `onAlertas` para mostrarlas en "Para hoy". */
+export function Clima({ onAlertas }: { onAlertas?: (a: Alerta[]) => void } = {}) {
   const sync = useSync()
   const [loc, setLoc] = useState(() => ls<{ lat: number; lng: number }>('fincapp.loc'))
   const [cache, setCache] = useState(() => ls<Cache>('fincapp.wx'))
@@ -45,6 +46,7 @@ export function Clima() {
     } catch { setMsg('No se pudo actualizar el pronóstico ahora.') } finally { setBusy(false) }
   }, [loc, cache, busy])
   useEffect(() => { void refresh(false) }, [loc, sync.status]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { onAlertas?.(cache ? alertas(futuro(cache.daily)) : []) }, [cache]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const save = (la: number, ln: number) => { const l = { lat: +la.toFixed(4), lng: +ln.toFixed(4) }; localStorage.setItem('fincapp.loc', JSON.stringify(l)); setLoc(l); void refresh(true, l) }
   const manual = () => { const la = Number(f.lat.replace(',', '.')), ln = Number(f.lng.replace(',', '.')); if (!(Math.abs(la) <= 90 && Math.abs(ln) <= 180 && f.lat && f.lng)) return setMsg('Coordenadas inválidas. Ej.: latitud -33,65 y longitud -69,15.'); save(la, ln) }
@@ -56,8 +58,9 @@ export function Clima() {
     <button className="btn small" onClick={manual}>Guardar ubicación</button>{msg && <p className="err">{msg}</p>}</section>
   if (!cache) return <section className="card"><h2>Pronóstico para tu campo</h2><p className="muted">{busy ? 'Buscando el pronóstico…' : 'Necesitás conexión para descargar el primer pronóstico.'}</p>{msg && <p className="err">{msg}</p>}</section>
   const D = futuro(cache.daily), al = alertas(D), age = Math.round((Date.now() - cache.t) / 6e4)
-  return <section className="card wx"><div className="between"><div><h2>Pronóstico para tu campo</h2><p className="muted">Avisos de helada, tormenta, granizo y viento para los próximos 3 días.</p></div><button className="btn small" disabled={busy} onClick={() => void refresh(true)}>{busy ? 'Actualizando…' : 'Actualizar'}</button></div>
-    {al.length ? <ul className="wxa">{al.map((a, i) => <li key={i} className={a.k}><strong>{a.t}</strong><span>{a.s}</span></li>)}</ul> : <p className="note ok">Sin alertas: no se esperan heladas ni tormentas fuertes en los próximos 3 días.</p>}
+  return <section className="card wx"><div className="between"><div><h2>Clima</h2><p className="muted small">Próximos 5 días en tu campo</p></div><button className="btn small ghost" disabled={busy} onClick={() => void refresh(true)}>{busy ? 'Actualizando…' : 'Actualizar'}</button></div>
+    {onAlertas ? (al.length ? <p className="note warn small">{al.length === 1 ? 'Hay 1 alerta' : `Hay ${al.length} alertas`} de clima en “Para hoy”.</p> : <p className="note ok small">Sin alertas de helada, tormenta ni viento fuerte.</p>)
+      : al.length ? <ul className="wxa">{al.map((a, i) => <li key={i} className={a.k}><strong>{a.t}</strong><span>{a.s}</span></li>)}</ul> : <p className="note ok">Sin alertas: no se esperan heladas ni tormentas fuertes en los próximos 3 días.</p>}
     <div className="wxd">{D.time.map((t, i) => <div key={t} className="wxday"><b>{day(i, t)}</b><span className="mx">{Math.round(D.temperature_2m_max[i])}°</span><span className="mn">{Math.round(D.temperature_2m_min[i])}°</span><span className="rn">{D.precipitation_sum[i] >= 1 ? `${Math.round(D.precipitation_sum[i])} mm` : '–'}</span></div>)}</div>
     <p className="muted small">Actualizado {age < 2 ? 'recién' : age < 90 ? `hace ${age} min` : `hace ${Math.round(age / 60)} h`}{age > 720 ? ' · puede estar desactualizado' : ''} · Datos: Open-Meteo. Es un pronóstico, no una garantía. {msg}</p></section>
 }
