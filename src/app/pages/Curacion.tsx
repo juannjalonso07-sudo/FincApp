@@ -1,25 +1,35 @@
 import { useRef, useState } from 'react'
 import { useData } from '../DataProvider'
 import { useConfirm } from '../../ui/Dialog'
-import { useCuras, useFincas, useProductos, type Nav } from '../hooks'
-import { diasCarencia, libreDe, validarProducto } from '../../domain/carencia'
+import { useCuadros, useCuras, useFincas, useProductos, type Nav } from '../hooks'
+import { cuadrosDeCura, cuadrosEnCarencia, diasCarencia, libreDe, validarProducto } from '../../domain/carencia'
 import { addDays, fmtDate, todayISO, isISO } from '../../domain/dates'
 import { PRODUCTOS_EJEMPLO } from '../../domain/ejemplos'
-import type { ItemCura, Producto } from '../../domain/types'
+import type { Curacion as Cura, ItemCura, Producto } from '../../domain/types'
 import { uuidv7 } from '../../lib/ids'
-import { Empty, Field, Steps } from '../ui'
+import { CuadroPicker, Empty, Field, Steps, nombresCuadros } from '../ui'
 
 export function Curacion({ go, preset }: Nav) {
   const ask = useConfirm()
-  const { store } = useData(), fincas = useFincas(), curas = useCuras(), { rows: prods, map } = useProductos()
+  const { store } = useData(), fincas = useFincas(), cuadros = useCuadros(), curas = useCuras(), { rows: prods, map } = useProductos()
+  const [cq, setCq] = useState<Record<string, string[]>>({})   // por finca, los cuadros elegidos; sin entrada = toda la finca
   const [step, setStep] = useState(0), [cu, setCu] = useState<string[]>(preset?.fincaId ? [preset.fincaId] : []), [fecha, setFecha] = useState(todayISO())
   const saving = useRef(false)
   const [items, setItems] = useState<{ p: string; dosis: string }[]>([]), [nota, setNota] = useState(''), [err, setErr] = useState<string | null>(null), [ok, setOk] = useState<string | null>(null)
   const dest = (id: string) => fincas.find((f) => f.id === id)?.f.dest ?? 'mercado_interno'
+  const cols = (id: string) => fincas.find((f) => f.id === id)?.f.cols ?? 1
+  const deFinca = (id: string) => cuadros.filter((c) => c.f.finca_id === id)
+  const hoy = todayISO()
+  /** Solo las fincas elegidas que tienen algunos cuadros marcados. */
+  const cuadrosAGuardar = Object.fromEntries(cu.filter((id) => cq[id]?.length).map((id) => [id, cq[id]]))
+  const toggleFinca = (id: string) => {
+    if (cu.includes(id)) { setCu(cu.filter((x) => x !== id)); const { [id]: _, ...rest } = cq; setCq(rest) } else setCu([...cu, id])
+  }
 
   const resumen = cu.map((id) => {
-    const sim = libreDe(id, dest(id), [...curas, { id: 'x', f: { fecha, cu: [id], items: items.map((i) => ({ p: i.p, dosis: Number(i.dosis) || 0 })), nota: '' } }], map)
-    return { id, nombre: fincas.find((f) => f.id === id)?.f.n ?? '', libre: sim?.fecha ?? fecha }
+    const sel = cq[id]?.length ? cq[id] : undefined
+    const sim = libreDe(id, dest(id), [...curas, { id: 'x', f: { fecha, cu: [id], items: items.map((i) => ({ p: i.p, dosis: Number(i.dosis) || 0 })), nota: '', ...(sel ? { cuadros: { [id]: sel } } : {}) } }], map, undefined, sel)
+    return { id, nombre: fincas.find((f) => f.id === id)?.f.n ?? '', donde: sel ? nombresCuadros(sel, cuadros, cols(id)) : 'toda la finca', libre: sim?.fecha ?? fecha }
   })
   function siguiente() {
     setErr(null)
@@ -36,26 +46,34 @@ export function Curacion({ go, preset }: Nav) {
     if (saving.current) return; saving.current = true
     try {
     const its: ItemCura[] = items.map((i) => { const p = map[i.p]; return { p: i.p, dosis: Number(i.dosis.replace(',', '.')), ...(p ? { car: { n: p.n, c: p.c, e: p.e } } : {}) } })
-    await store.patch('curacion', uuidv7(), { fecha, cu, items: its, nota: nota.trim() })
-    setOk(`Cura guardada en ${cu.length} ${cu.length === 1 ? 'finca' : 'fincas'}.`); setStep(0); setCu([]); setItems([]); setNota('')
+    const parcial = Object.keys(cuadrosAGuardar).length > 0
+    await store.patch('curacion', uuidv7(), { fecha, cu, items: its, nota: nota.trim(), ...(parcial ? { cuadros: cuadrosAGuardar } : {}) })
+    const nq = Object.values(cuadrosAGuardar).reduce((s, l) => s + l.length, 0)
+    setOk(parcial && cu.length === 1 ? `Cura guardada en ${nq} ${nq === 1 ? 'cuadro' : 'cuadros'} de ${resumen[0].nombre}.` : `Cura guardada en ${cu.length} ${cu.length === 1 ? 'finca' : 'fincas'}${parcial ? ' (en algunas, solo los cuadros elegidos)' : ''}.`)
+    setStep(0); setCu([]); setCq({}); setItems([]); setNota('')
     } finally { saving.current = false }
   }
+  const dondeCura = (c: Cura) => c.cu.map((id) => { const n = fincas.find((f) => f.id === id)?.f.n ?? '—', sel = cuadrosDeCura(c, id); return sel ? `${n} (${nombresCuadros(sel, cuadros, cols(id))})` : n }).join(', ')
   const hist = [...curas].sort((a, b) => (a.f.fecha < b.f.fecha ? 1 : -1)).slice(0, 15)
 
   return <div className="page"><h1>Registrar cura</h1><p className="muted">Anotá qué aplicaste y dónde. La app calcula sola cuándo podés volver a cosechar.</p>
     {!prods.length ? <ProductosVacio /> : <section className="card"><Steps labels={['¿Dónde?', '¿Qué aplicaste?', 'Confirmar']} step={step} />
-      {step === 0 && <><p>¿En qué fincas aplicaste?</p><div className="chips">{fincas.map((f) => <button key={f.id} className={`chip ${cu.includes(f.id) ? 'on' : ''}`} aria-pressed={cu.includes(f.id)} onClick={() => setCu(cu.includes(f.id) ? cu.filter((x) => x !== f.id) : [...cu, f.id])}>{f.f.n}</button>)}</div>{!fincas.length && <Empty>Primero cargá una finca en “Fincas”.</Empty>}</>}
+      {step === 0 && <><p>¿En qué fincas aplicaste?</p><div className="chips">{fincas.map((f) => <button key={f.id} className={`chip ${cu.includes(f.id) ? 'on' : ''}`} aria-pressed={cu.includes(f.id)} onClick={() => toggleFinca(f.id)}>{f.f.n}</button>)}</div>{!fincas.length && <Empty>Primero cargá una finca en “Fincas”.</Empty>}
+        {cu.map((id) => { const qs = deFinca(id); if (!qs.length) return null
+          return <div key={id}><h3>{fincas.find((f) => f.id === id)?.f.n}: ¿toda la finca o algunos cuadros?</h3>
+            <CuadroPicker titulo={`Cuadros curados en ${fincas.find((f) => f.id === id)?.f.n}`} cuadros={qs} cols={cols(id)} sel={cq[id] ?? []} onChange={(sel) => setCq({ ...cq, [id]: sel })}
+              enCarencia={cuadrosEnCarencia(id, dest(id), qs.map((c) => c.id), curas, map, hoy)} /></div> })}</>}
       {step === 1 && <><Field label="Fecha de la aplicación"><input type="date" value={fecha} max={todayISO()} onChange={(e) => setFecha(e.target.value)} /></Field>
         {items.map((it, i) => { const p = map[it.p]; return <div key={i} className="item"><strong>{p?.n}</strong><input aria-label={`Dosis de ${p?.n}`} inputMode="decimal" value={it.dosis} onChange={(e) => setItems(items.map((x, j) => (j === i ? { ...x, dosis: e.target.value } : x)))} /><span className="muted">{p?.u}</span>
           <span className="muted small">Carencia: {p && diasCarencia(p, cu.some((c) => dest(c) === 'exportacion') ? 'exportacion' : 'mercado_interno')} días</span><button className="link bad" onClick={() => setItems(items.filter((_, j) => j !== i))}>Quitar</button></div> })}
         <Field label="Agregar producto"><select value="" onChange={(e) => { const p = map[e.target.value]; if (p) setItems([...items, { p: e.target.value, dosis: String(p.d) }]) }}><option value="">Elegir…</option>{prods.map((p) => <option key={p.id} value={p.id}>{p.f.n} · {p.f.t}</option>)}</select></Field>
         <p className="muted small">La dosis viene cargada con la habitual del producto. Cambiala si usaste otra.</p></>}
       {step === 2 && <><h2>Revisá antes de guardar</h2><p>Aplicación del <strong>{fmtDate(fecha)}</strong>: {items.map((i) => map[i.p]?.n).join(', ')}.</p>
-        <ul className="plain">{resumen.map((r) => <li key={r.id}><strong>{r.nombre}</strong>: libre para cosechar el <strong>{fmtDate(r.libre)}</strong> ({r.libre > todayISO() ? `faltan ${Math.round((Date.parse(r.libre) - Date.parse(todayISO())) / 864e5)} días` : 'ya libre'})</li>)}</ul>
+        <ul className="plain">{resumen.map((r) => <li key={r.id}><strong>{r.nombre}</strong> ({r.donde}): libre para cosechar el <strong>{fmtDate(r.libre)}</strong> ({r.libre > todayISO() ? `faltan ${Math.round((Date.parse(r.libre) - Date.parse(todayISO())) / 864e5)} días` : 'ya libre'})</li>)}</ul>
         <Field label="Nota (opcional)"><input value={nota} onChange={(e) => setNota(e.target.value)} maxLength={200} /></Field></>}
       {err && <p className="err" role="alert">{err}</p>}{ok && <p className="ok" role="status">{ok} <button className="link" onClick={() => go('inicio')}>Ver Inicio</button></p>}
       <div className="quick">{step > 0 && <button className="btn" onClick={() => setStep(step - 1)}>Anterior</button>}{step < 2 ? <button className="btn primary" onClick={siguiente}>Siguiente</button> : <button className="btn primary" onClick={() => void guardar()}>Guardar cura</button>}</div></section>}
-    <section className="card"><h2>Últimas curas</h2>{hist.length ? <ul className="plain">{hist.map((c) => <li key={c.id} className="between"><span><strong>{fmtDate(c.f.fecha)}</strong> · {c.f.cu.map((id) => fincas.find((f) => f.id === id)?.f.n ?? '—').join(', ')} · {c.f.items.map((i) => map[i.p]?.n ?? '—').join(', ')}</span><button className="link bad" onClick={async () => { if (await ask({ title: '¿Anular esta cura?', body: 'Cambian los días de carencia de las fincas donde se aplicó.', ok: 'Anular', danger: true })) void store.remove('curacion', c.id) }}>Anular</button></li>)}</ul> : <Empty>Todavía no registraste curas.</Empty>}</section>
+    <section className="card"><h2>Últimas curas</h2>{hist.length ? <ul className="plain">{hist.map((c) => <li key={c.id} className="between"><span><strong>{fmtDate(c.f.fecha)}</strong> · {dondeCura(c.f)} · {c.f.items.map((i) => map[i.p]?.n ?? '—').join(', ')}</span><button className="link bad" onClick={async () => { if (await ask({ title: '¿Anular esta cura?', body: 'Cambian los días de carencia de las fincas y cuadros donde se aplicó.', ok: 'Anular', danger: true })) void store.remove('curacion', c.id) }}>Anular</button></li>)}</ul> : <Empty>Todavía no registraste curas.</Empty>}</section>
     <Productos /></div>
 }
 

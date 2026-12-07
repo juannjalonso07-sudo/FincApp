@@ -1,3 +1,4 @@
+import { nroCuadro } from '../../domain/carencia'
 import { useState, type FormEvent } from 'react'
 import { useAuth } from '../AuthProvider'
 import { useData } from '../DataProvider'
@@ -53,7 +54,7 @@ export function Fincas(_: Nav) {
         {Object.keys(ESP).map((k) => <button key={k} className={`chip ${brush === k ? 'on' : ''}`} aria-pressed={brush === k} onClick={() => setBrush(k)}><Fruit esp={k} px={16} />{ESP[k].n}</button>)}</div>
       <div className="grid" style={{ gridTemplateColumns: `repeat(${finca.f.cols}, minmax(56px, 1fr))` }}>
         {mine.sort((a, b) => a.f.j - b.f.j || a.f.i - b.f.i).map((c) => <button key={c.id} data-cell={c.id} className={`cell ${q === c.id ? 'on' : ''}`} style={{ background: `color-mix(in srgb, ${(ESP[c.f.esp] ?? ESP.otro).c} 28%, var(--surface))` }} onClick={() => void paint(c)} aria-label={`${ESP[c.f.esp]?.n ?? 'Sin cultivo'} ${c.f.var}`}>
-          <Fruit esp={c.f.esp} px={22} /><small>{c.f.var || ESP[c.f.esp]?.n}</small></button>)}</div>
+          <b className="nro">{nroCuadro(c.f, finca.f.cols)}</b><Fruit esp={c.f.esp} px={22} /><small>{c.f.var || ESP[c.f.esp]?.n}</small></button>)}</div>
       {cell && <CuadroEditor key={cell.id} c={cell} lib={vars.map((v) => v.f).filter((v) => v.esp === cell.f.esp).map((v) => v.n)} onClose={() => setQ(null)} />}
     </section>}
 

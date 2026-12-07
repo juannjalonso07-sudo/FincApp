@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { addDays, diffDays, temporada, isISO } from '../src/domain/dates'
-import { diasCarencia, libreDe, estadoFinca, chequeoCosecha, validarProducto } from '../src/domain/carencia'
+import { diasCarencia, libreDe, estadoFinca, chequeoCosecha, validarProducto, curaAlcanza, cuadrosEnCarencia, nroCuadro } from '../src/domain/carencia'
 import { calcRiego } from '../src/domain/riego'
 import { tendencia, agrupar, validarPrecio } from '../src/domain/mercado'
 import { fruitSvg } from '../src/domain/fruit'
@@ -106,10 +106,47 @@ describe('reportes', () => {
     const t = cuaderno({ temp: '2026/27', fincas: [{ id: 'a', f: { n: 'Lote 1', dest: 'exportacion', cols: 1, rows: 1 } }],
       curas: [{ id: 'c', f: { fecha: '2026-11-01', cu: ['a'], items: [{ p: 'x', dosis: 0.5, car: { n: 'Captan', c: 7, e: 14 } }], nota: '' } }, { id: 'old', f: { fecha: '2026-05-01', cu: ['a'], items: [], nota: '' } }],
       cosechas: [], riegos: [], entregas: [], prods: {} })
-    expect(t[0].filas).toEqual([['01/11/2026', 'Lote 1', 'Captan', '', '0.5', 14, '15/11/2026', '']])
+    expect(t[0].filas).toEqual([['01/11/2026', 'Lote 1', 'Toda la finca', 'Captan', '', '0.5', 14, '15/11/2026', '']])
+  })
+  it('el cuaderno dice en qué cuadros se curó y de cuáles se cosechó', () => {
+    const cuadros = [0, 1, 2, 3].map((k) => ({ id: `q${k}`, f: { finca_id: 'a', i: k % 2, j: Math.floor(k / 2), ha: 1, esp: 'pera', var: '', anio: 2020, dens: null, estado: 'produccion' as const, nota: '' } }))
+    const t = cuaderno({ temp: '2026/27', fincas: [{ id: 'a', f: { n: 'Lote 1', dest: 'mercado_interno', cols: 2, rows: 2 } }], cuadros,
+      curas: [{ id: 'c', f: { fecha: '2026-11-01', cu: ['a'], items: [{ p: 'x', dosis: 1, car: { n: 'Captan', c: 7, e: 14 } }], nota: '', cuadros: { a: ['q3', 'q0'] } } }],
+      cosechas: [{ id: 'k', f: { cu: 'a', fecha: '2026-11-20', dest: 'mercado_interno', n: 2, kgBin: 400, carencia: null, cuadros: ['q1'] } }], riegos: [], entregas: [], prods: {} })
+    expect(t[0].filas[0][2]).toBe('1, 4'); expect(t[1].filas[0][2]).toBe('2')
   })
   it('CSV para Excel en español y sin fórmulas inyectadas', () => {
     const s = csv({ titulo: 'x', cols: ['A', 'B'], filas: [['=HYPERLINK("x")', 1.5], ['a;b', 2]] })
     expect(s.startsWith('﻿')).toBe(true); expect(s).toContain(`"'=HYPERLINK(""x"")";1,5`); expect(s).toContain('"a;b";2')
+  })
+})
+
+describe('curas por cuadro', () => {
+  // f1 tiene los cuadros q1, q2, q3. Spinosad (7 d) en q1 el 10/11; Abamectina (21 d) solo en q2 el 12/11.
+  const curas = [
+    { id: '1', f: { fecha: '2026-11-10', cu: ['f1'], items: [{ p: 'a', dosis: 1 }], nota: '', cuadros: { f1: ['q1'] } } },
+    { id: '2', f: { fecha: '2026-11-12', cu: ['f1'], items: [{ p: 'b', dosis: 1 }], nota: '', cuadros: { f1: ['q2'] } } },
+  ]
+  it('una cura vieja (sin cuadros) o con lista vacía alcanza a toda la finca', () => {
+    expect(curaAlcanza({ fecha: '2026-11-10', cu: ['f1'], items: [], nota: '' }, 'f1', ['q3'])).toBe(true)
+    expect(curaAlcanza({ fecha: '2026-11-10', cu: ['f1'], items: [], nota: '', cuadros: { f1: [] } }, 'f1', ['q3'])).toBe(true)
+    expect(curaAlcanza({ fecha: '2026-11-10', cu: ['f1'], items: [], nota: '', cuadros: { f1: ['q1'] } }, 'f2')).toBe(false)
+  })
+  it('cada cuadro queda libre según lo que se le aplicó a él', () => {
+    expect(libreDe('f1', 'mercado_interno', curas, prods, undefined, ['q1'])?.fecha).toBe('2026-11-17')
+    expect(libreDe('f1', 'mercado_interno', curas, prods, undefined, ['q2'])?.fecha).toBe('2026-12-03')
+    expect(libreDe('f1', 'mercado_interno', curas, prods, undefined, ['q3'])).toBeNull()
+  })
+  it('la finca en general sigue siendo prudente: toma la carencia más larga de cualquier cuadro', () => {
+    expect(libreDe('f1', 'mercado_interno', curas, prods)?.fecha).toBe('2026-12-03')
+  })
+  it('se puede cosechar un cuadro libre aunque otro de la misma finca esté en carencia', () => {
+    expect(chequeoCosecha('f1', 'mercado_interno', '2026-11-20', curas, prods, ['q1', 'q3']).dentro).toBe(false)
+    expect(chequeoCosecha('f1', 'mercado_interno', '2026-11-20', curas, prods, ['q1', 'q2']).dentro).toBe(true)
+    expect(chequeoCosecha('f1', 'mercado_interno', '2026-11-20', curas, prods).dentro).toBe(true)
+  })
+  it('cuenta los cuadros en carencia y numera por filas', () => {
+    expect(cuadrosEnCarencia('f1', 'mercado_interno', ['q1', 'q2', 'q3'], curas, prods, '2026-11-20')).toEqual(['q2'])
+    expect(nroCuadro({ i: 0, j: 0 }, 4)).toBe(1); expect(nroCuadro({ i: 2, j: 1 }, 4)).toBe(7)
   })
 })
