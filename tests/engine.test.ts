@@ -143,7 +143,7 @@ describe('reintentos', () => {
   })
 })
 
-describe('endurecimiento (migración 0003)', () => {
+describe('endurecimiento (antes migración 0003, hoy en el baseline)', () => {
   const hl = () => `${String(Date.now()).padStart(13, '0')}-00000-t`
   it('un id o un del mal formado se rechaza solo, sin trabar el resto del lote', async () => {
     const r = (await asUser(db, OWNER, `select sync_push('${org}', $1::jsonb) r`, [JSON.stringify([
@@ -189,7 +189,7 @@ describe('velocidad', () => {
   })
 })
 
-describe('migración 0004', () => {
+describe('operación, cobro y legal (antes migración 0004, hoy en el baseline)', () => {
   const hl = () => `${String(Date.now()).padStart(13, '0')}-00000-t`
   it('el Encargado puede cambiar variedad/estado de un cuadro, pero no renombrar la finca', async () => {
     const f = (await db.query(`select id from records where entity='finca' and org_id='${org}' and not deleted limit 1`)).rows[0] as any

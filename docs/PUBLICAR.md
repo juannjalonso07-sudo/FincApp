@@ -1,7 +1,7 @@
 # Publicar FincApp: paso a paso
 
 ## 1. Supabase (una sola vez)
-1. **SQL Editor**: corré en orden las migraciones que todavía no corriste: `0003_hardening.sql` y `0004_operacion_cobro_legal.sql` (la 0001 y la 0002 ya están).
+1. **Base de datos**: ya está al día. Las migraciones están en `supabase/migrations` y figuran en el historial de Supabase (ver `supabase/README.md`). **No vuelvas a correr** los archivos de `supabase/legacy`: `0003_hardening.sql` deja sin andar la sincronización.
 2. **Authentication → Sign In / Providers → Email**: volvé a activar *Confirm email* antes de abrir al público.
 3. **Authentication → URL Configuration**: *Site URL* = la dirección pública de la app (por ej. `https://tuusuario.github.io/fincapp/`).
 4. **Edge Functions** (con la CLI de Supabase, desde la carpeta del proyecto):

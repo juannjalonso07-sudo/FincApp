@@ -18,7 +18,8 @@ src/sync       engine.ts (ciclo push→pull, reintentos), supabaseTransport.ts, 
 src/plans      plans.ts (Gratis/Pro, roles)
 src/app        AuthProvider, DataProvider, App (pantallas)
 src/ui         theme.ts (claro/oscuro por hora), validate.ts, styles.css
-supabase/migrations/0001_core.sql   tablas, RLS, funciones sync_push / sync_pull
+supabase/migrations  esquema versionado: baseline + cambios (ver supabase/README.md)
+supabase/legacy      0001–0004 originales, ya aplicadas: no se vuelven a correr
 src-tauri      configuración del instalador de Windows
 tests          db (SQL real), engine (cliente ↔ SQL), validate, e2e-local (navegador)
 ```
@@ -81,18 +82,18 @@ Un plan Pro vencido vuelve a Gratis automáticamente (`plan_expires_at`).
 - React, Vite, Supabase client, idb, Leaflet: MIT/BSD/Apache. Inter: OFL.
 
 ## 8. Puesta en marcha
-1. Creá un proyecto en supabase.com. En **SQL Editor** pegá `supabase/migrations/0001_core.sql` y ejecutalo.
+1. Creá un proyecto en supabase.com y aplicá las migraciones de `supabase/migrations` en orden: `npx supabase link --project-ref <ref>` y `npx supabase db push` (ver `supabase/README.md`).
 2. Copiá `.env.example` a `.env.local` con la URL y la clave anon.
 3. `npm install` · `npm run dev` (navegador) · `npm test` · `npm run build`.
 4. Escritorio: `npm run tauri dev` (necesita Rust) o dejá que GitHub Actions genere el `.exe` (`.github/workflows/release.yml`).
 
 ## Fase 2: pantallas migradas
 Inicio (progreso de carencia, clima), Fincas y cuadros (grilla, pincel, variedades), Curación (asistente + productos), Cosecha (aviso de carencia con motivo), Riego (m³ y mm), Tareas, Mercado (tendencias; precios regionales solo Pro). Reglas de dominio en `src/domain/`.
-Migración nueva: `supabase/migrations/0002_entity_types.sql` (ejecutar en el SQL Editor después de la 0001).
+Migración `0002_entity_types.sql` (ya aplicada; hoy en `supabase/legacy`).
 Pendiente: Mapa (Leaflet/satélite), turnos de riego, cuadrillas/entregas, cobro (Mercado Pago/Stripe), fuente de precios regionales, reportes exportables, reglas de carencia en servidor, realtime, aspectos legales (Ley 25.326).
 
 ## Fase 3: auditoría y design system "Surco"
-Migración nueva: `supabase/migrations/0003_hardening.sql` (ejecutar después de 0002).
+Migración `0003_hardening.sql` (ya aplicada; hoy en `supabase/legacy`).
 Corregido:
 - Entrar sin internet con la sesión vencida usa los datos locales.
 - Candado por empresa en `sync_push`, para que el pull no saltee registros.
@@ -123,6 +124,14 @@ Pendiente de la auditoría:
 - Pantallas nuevas: Mapa (`pages/Mapa.tsx`), Entregas, Cuadrillas, Reportes, Cuenta, Legal, y Turnos dentro de Riego.
 - Rutas por hash (`app/router.ts`). Diálogos propios (`ui/Dialog.tsx`). Selector de empresa e invitaciones aunque ya tengas empresa.
 - Velocidad: el store avisa por tipo y guarda las lecturas en memoria; `patchMany` hace una sola transacción; el estado de sincronización está en un contexto aparte.
-- Migración `0004_operacion_cobro_legal.sql`: entregas; el Encargado solo edita variedad, estado y nota de los cuadros; suscripciones; consentimientos; `purge_op_log`.
+- Migración `0004_operacion_cobro_legal.sql` (ya aplicada; hoy en `supabase/legacy`): entregas; el Encargado solo edita variedad, estado y nota de los cuadros; suscripciones; consentimientos; `purge_op_log`.
 - Edge Functions en `supabase/functions/`: mp-checkout, mp-webhook, mp-baja, precios-mcba, cuenta-borrar.
 - Ver `docs/PUBLICAR.md`, `COBROS.md`, `PRECIOS.md`, `LEGAL.md`.
+
+## Fase 5: seguridad de la base (7/12/2026)
+- La base pasa a migraciones versionadas en `supabase/migrations`, registradas en el historial de Supabase. La primera es un baseline del esquema que ya había; `0001`–`0004` quedan en `supabase/legacy` y no se vuelven a correr.
+- Las funciones auxiliares de RLS (`is_member`, `role_in`, `org_is_pro`, `user_has_pro`) salen de la API: están en el schema `private`. Las policies siguen igual.
+- Todas las funciones SECURITY DEFINER de la app tienen `search_path` vacío y nombres completos; `sync_pull` y `org_is_pro` son SECURITY INVOKER.
+- `op_log` queda sin policies a propósito (solo se usa por RPC), con un comentario que lo explica. Índice nuevo en `invites.org_id`.
+- `service_role` tiene los permisos que necesitan las Edge Functions.
+- Tests: `tests/migraciones.test.ts` arma la base desde cero y sobre la historia real, y corre la prueba de punta a punta (`tests/sql/seguridad_punta_a_punta.sql`, 42 chequeos), que también se puede correr en producción sin dejar datos.
