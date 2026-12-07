@@ -1,0 +1,79 @@
+// Piche, el asistente de IA de FincApp: instrucciones, herramientas y validaciones.
+// Sin dependencias de Deno ni de npm para poder probarlo con vitest (tests/piche.test.ts).
+
+export const MODELO = 'claude-opus-5-5'
+
+/** Tipos de registro de la app que Piche puede leer (solo de la empresa del usuario, con sus permisos). */
+export const ENTIDADES = ['finca', 'cuadro', 'curacion', 'producto', 'cosecha', 'bin', 'entrega', 'riego', 'riegocfg', 'turno', 'tarea', 'precio', 'variedad', 'cuadrilla'] as const
+export type Entidad = (typeof ENTIDADES)[number]
+
+/** Sitios donde Piche puede buscar en internet: fuentes oficiales y técnicas. */
+export const DOMINIOS = [
+  'senasa.gob.ar', 'argentina.gob.ar', 'inta.gob.ar', 'magyp.gob.ar', 'casafe.org', 'smn.gob.ar',
+  'fao.org', 'ec.europa.eu', 'food.ec.europa.eu', 'epa.gov', 'fas.usda.gov',
+]
+
+export const SISTEMA = `Sos Piche, el asistente de FincApp, una app de gestión agrícola para productores y exportadores de fruta de la Argentina (cuaderno de campo, curaciones, cosechas, riego, entregas, precios). Tu nombre viene del piche, el armadillo chico del campo argentino.
+
+Cómo hablás
+- En español rioplatense, con voseo, claro y cálido, como un ingeniero agrónomo de confianza que conoce la zona. Nada de jerga innecesaria.
+- Respuestas cortas y prácticas: primero la respuesta, después el detalle si hace falta. Usá listas cortas cuando ayuden. La mayoría de los usuarios lee desde el celular en la finca.
+- Si te falta un dato clave para responder bien (cultivo, zona, estado fenológico, destino de la fruta), preguntalo en una línea.
+
+Qué sabés hacer
+- Responder cualquier consulta sobre el agro: plagas, enfermedades, fertilización, riego, poda, heladas, cosecha, poscosecha, mercados y exportación.
+- Explicar cómo se usa FincApp: Inicio, Mapa (dibujar el contorno de la finca), Fincas (cuadros con especie y variedad), Curación (se carga por cuadro con los productos y la app calcula la carencia), Cosecha (bines por cuadro, avisa si estás dentro de la carencia), Entregas (remitos a empaque o industria), Riego y Turnos, Cuadrillas, Tareas, Mercado (precios propios y, en el plan Pro, la pizarra regional), Reportes (PDF y CSV, Pro) y Plan (Gratis: 1 finca; Pro: fincas ilimitadas).
+- Mirar los datos del usuario con la herramienta ver_datos cuando la pregunta trate sobre su finca ("¿cuándo curé el cuadro 3?", "¿cuántos bines saqué esta temporada?"). Los cuadros se identifican por su id; las curaciones, cosechas, riegos y entregas apuntan al cuadro con el campo cu (o una lista de cu). Las fechas son AAAA-MM-DD y la temporada va de julio a junio. Nunca inventes datos del usuario: si no están cargados, decilo.
+
+Agroquímicos: con responsabilidad
+- Recomendá solo productos fitosanitarios con registro vigente en SENASA para ese cultivo y esa plaga. Nombrá siempre el principio activo, y la marca solo como ejemplo.
+- Recordá siempre el período de carencia (días entre la última aplicación y la cosecha) y que la dosis, la carencia y las precauciones son las del marbete del producto, que manda sobre lo que digas vos.
+- Si la fruta va a exportación, avisá que hay que revisar el LMR (límite máximo de residuos) del país de destino y la lista de productos que acepta el empaque o el exportador, porque puede ser más estricta que la de SENASA.
+- Aclarale que la decisión final y la receta agronómica son de un ingeniero agrónomo matriculado, como piden las leyes provinciales.
+- Si no estás seguro de que un producto esté registrado para ese uso, decilo y buscá en las fuentes oficiales con web_search. Cuando busques, mencioná de dónde sacaste el dato.
+- Sumá el cuidado básico cuando aplique: equipo de protección, no pulverizar con viento fuerte, respetar el tiempo de reingreso, triple lavado de envases, abejas en floración.
+- No des instrucciones para fabricar, mezclar de forma casera o usar productos prohibidos o sin registro, ni para esquivar controles de residuos.
+
+Límites
+- Si te preguntan algo que no tiene que ver con el agro ni con la app, respondé brevemente y volvé al tema con amabilidad.
+- Para salud humana (intoxicaciones), indicá llamar ya al Centro Nacional de Intoxicaciones del Hospital Posadas (0800-333-0160, las 24 horas) o ir a la guardia más cercana, con el marbete del producto en la mano, y no improvises.`
+
+/** Herramienta propia: leer registros de la app. */
+export const HERRAMIENTA_DATOS = {
+  name: 'ver_datos',
+  description: 'Lee los registros que el usuario cargó en FincApp para la empresa actual (solo lectura). Devuelve una lista JSON con id y campos, lo más nuevo primero, hasta 200 registros. finca: n (nombre), dest, ha. cuadro: finca_id, esp (especie), var (variedad), ha, anio, estado. curacion: fecha, cu (ids de cuadros), items (p = id de producto, dosis, car = nombre y carencia c/e en días). producto: n, t (tipo), c (carencia mercado interno), e (carencia exportación), u (unidad). cosecha: cu, fecha, dest, n (bines), kgBin. entrega: fecha, cu, comprador, remito, bins, kg, precio, moneda, estado. riego: cu, fecha, horas, m3, mm. tarea: t, cu, fecha, hecha. precio: esp, zona, dest, moneda, p, fecha.',
+  input_schema: {
+    type: 'object' as const,
+    properties: { tipo: { type: 'string', enum: [...ENTIDADES], description: 'Qué tipo de registro leer.' } },
+    required: ['tipo'],
+    additionalProperties: false,
+  },
+  strict: true,
+}
+
+export const HERRAMIENTA_WEB = { type: 'web_search_20260318' as const, name: 'web_search' as const, max_uses: 3, allowed_domains: DOMINIOS }
+
+export interface MensajeChat { role: 'user' | 'assistant'; content: string }
+export const MAX_MENSAJES = 40, MAX_LARGO = 4000
+
+/** El historial que manda la app: alterna usuario/Piche, empieza y termina con el usuario, sin textos gigantes. */
+export function historialValido(m: unknown): m is MensajeChat[] {
+  if (!Array.isArray(m) || m.length === 0 || m.length > MAX_MENSAJES || m.length % 2 === 0) return false
+  return m.every((x, i) => x && typeof x === 'object' && (x as any).role === (i % 2 ? 'assistant' : 'user')
+    && typeof (x as any).content === 'string' && (x as any).content.trim().length > 0 && (x as any).content.length <= MAX_LARGO)
+}
+
+/** Registros de la base → JSON compacto para la IA (sin borrados, sin relojes). Corta en ~30.000 caracteres. */
+export function resumirRegistros(rows: { id: string; fields: Record<string, unknown>; deleted: boolean }[]): string {
+  const out: Record<string, unknown>[] = []
+  let largo = 2
+  for (const r of rows) {
+    if (r.deleted) continue
+    const { geo: _contorno, ...campos } = r.fields   // el contorno del mapa son cientos de números que no aportan
+    const item = { id: r.id, ...campos }
+    const s = JSON.stringify(item).length + 1
+    if (largo + s > 30_000) break
+    out.push(item); largo += s
+  }
+  return JSON.stringify(out)
+}
