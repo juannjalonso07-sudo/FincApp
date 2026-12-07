@@ -63,7 +63,7 @@ describe('carencia guardada en la cura', () => {
   })
 })
 
-import { areaHa } from '../src/domain/geo'
+import { areaHa, capaSatelital, distanciaM, simplificar } from '../src/domain/geo'
 import { validarTurno, turnosDelDia, choques, stockBines, validarEntrega, resumenEntregas, resumenCuadrillas } from '../src/domain/operaciones'
 describe('mapa', () => {
   it('un cuadrado de ~100 m de lado mide ~1 ha', () => {
@@ -111,5 +111,24 @@ describe('reportes', () => {
   it('CSV para Excel en español y sin fórmulas inyectadas', () => {
     const s = csv({ titulo: 'x', cols: ['A', 'B'], filas: [['=HYPERLINK("x")', 1.5], ['a;b', 2]] })
     expect(s.startsWith('﻿')).toBe(true); expect(s).toContain(`"'=HYPERLINK(""x"")";1,5`); expect(s).toContain('"a;b";2')
+  })
+})
+
+describe('mapa', () => {
+  it('simplifica un trazo a mano sin alejarse del dedo', () => {
+    // Cuadrado de ~100 m trazado con muchos puntos por lado: quedan las 4 esquinas (+ el cierre).
+    const d = 0.0009, lado = (a: [number, number], b: [number, number]) => Array.from({ length: 50 }, (_, i) => [a[0] + (b[0] - a[0]) * i / 50, a[1] + (b[1] - a[1]) * i / 50] as [number, number])
+    const c: [number, number][] = [[-33, -68.8], [-33, -68.8 + d], [-33 + d, -68.8 + d], [-33 + d, -68.8]]
+    const pts = [...lado(c[0], c[1]), ...lado(c[1], c[2]), ...lado(c[2], c[3]), ...lado(c[3], c[0]), c[0]]
+    const s = simplificar(pts, 1)
+    expect(s.length).toBeLessThanOrEqual(6); expect(s.length).toBeGreaterThanOrEqual(4)
+    expect(Math.abs(areaHa(s) - areaHa(c))).toBeLessThan(0.05)
+    expect(simplificar([[0, 0], [1, 1]], 1)).toEqual([[0, 0], [1, 1]])
+  })
+  it('mide distancias en metros', () => { expect(distanciaM([-33, -68.8], [-33.001, -68.8])).toBeCloseTo(111.2, 0) })
+  it('una sola imagen satelital: Esri con clave, EOX 2016 sin clave', () => {
+    const e = capaSatelital('abc'); expect(e.hd).toBe(true); expect(e.url).toContain('static-map-tiles-api.arcgis.com'); expect(e.url).toContain('token=abc'); expect(e.attr).toContain('Powered by')
+    const g = capaSatelital(''); expect(g.hd).toBe(false); expect(g.url).toContain('eox.at')
+    expect(capaSatelital(undefined).url).not.toContain('arcgisonline')   // el servicio sin clave no permite uso comercial
   })
 })
