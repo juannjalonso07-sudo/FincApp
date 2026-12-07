@@ -3,7 +3,8 @@ export const DEST: Record<Dest, string> = { exportacion: 'Exportación', mercado
 
 /** `geo`: contorno dibujado en el mapa, como [lat, lng]. */
 export interface Finca { n: string; dest: Dest; cols: number; rows: number; ha?: number; geo?: [number, number][] }
-export interface Cuadro { finca_id: string; i: number; j: number; ha: number; esp: string; var: string; anio: number; dens: number | null; estado: 'vacio' | 'joven' | 'produccion'; nota: string }
+/** `i`, `j`: columna y fila en la grilla (puede haber huecos). `nom`: nombre opcional que le pone el productor ("Lote del fondo"). */
+export interface Cuadro { finca_id: string; i: number; j: number; nom?: string; ha: number; esp: string; var: string; anio: number; dens: number | null; estado: 'vacio' | 'joven' | 'produccion'; nota: string }
 /** Producto fitosanitario del propio productor. La carencia sale de la ETIQUETA del producto. */
 export interface Producto { n: string; t: string; c: number; e: number; d: number; u: string; pr: number | null }   // c: días carencia mercado interno · e: exportación
 /** `car`: copia de la carencia del producto al momento de cargar la cura. Si después se edita o borra el producto, la cura no cambia. */

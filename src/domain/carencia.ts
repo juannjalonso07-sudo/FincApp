@@ -57,8 +57,7 @@ export function cuadrosEnCarencia(fincaId: string, dest: Dest, cuadroIds: string
   return cuadroIds.filter((q) => { const L = libreDe(fincaId, dest, curas, prods, undefined, [q]); return !!L && L.fecha > hoy })
 }
 
-/** Número del cuadro para mostrar: se cuenta por filas, de izquierda a derecha, empezando en 1. */
-export const nroCuadro = (c: { i: number; j: number }, cols: number) => c.j * cols + c.i + 1
+export { nroCuadro } from './cuadros'
 
 /** Valida el producto antes de guardarlo. */
 export function validarProducto(p: Partial<Producto>): string | null {

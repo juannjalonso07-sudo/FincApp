@@ -150,3 +150,31 @@ describe('curas por cuadro', () => {
     expect(nroCuadro({ i: 0, j: 0 }, 4)).toBe(1); expect(nroCuadro({ i: 2, j: 1 }, 4)).toBe(7)
   })
 })
+
+import { lugaresLibres, reacomodar, mover, validarAlta, etiquetaCuadro, filasNecesarias } from '../src/domain/cuadros'
+import { nombresCuadros } from '../src/app/ui'
+describe('grilla de cuadros a medida', () => {
+  const q = (id: string, i: number, j: number, nom?: string) => ({ id, f: { i, j, nom } })
+  it('los cuadros nuevos llenan primero los huecos y después agregan filas', () => {
+    expect(lugaresLibres([{ i: 0, j: 0 }, { i: 2, j: 0 }], 3, 4)).toEqual([{ i: 1, j: 0 }, { i: 0, j: 1 }, { i: 1, j: 1 }, { i: 2, j: 1 }])
+    expect(filasNecesarias(lugaresLibres([], 3, 15))).toBe(5)
+  })
+  it('reacomodar mantiene el orden y cierra huecos', () => {
+    expect(reacomodar([q('b', 2, 0), q('a', 0, 0), q('c', 1, 2)], 2)).toEqual([{ id: 'a', i: 0, j: 0 }, { id: 'b', i: 1, j: 0 }, { id: 'c', i: 0, j: 1 }])
+  })
+  it('mover intercambia con el vecino, va a un hueco o no sale de la grilla', () => {
+    const qs = [q('a', 0, 0), q('b', 1, 0)]
+    expect(mover(qs, 'a', 1, 0, 3)).toEqual([{ id: 'a', i: 1, j: 0 }, { id: 'b', i: 0, j: 0 }])
+    expect(mover(qs, 'b', 1, 0, 3)).toEqual([{ id: 'b', i: 2, j: 0 }])
+    expect(mover(qs, 'a', -1, 0, 3)).toEqual([]); expect(mover(qs, 'b', 0, 1, 3)).toEqual([{ id: 'b', i: 1, j: 1 }])
+  })
+  it('valida el alta de varios cuadros', () => {
+    expect(validarAlta(15, 1.5, 9)).toBeNull(); expect(validarAlta(0, 1, 0)).toMatch(/cuántos/); expect(validarAlta(10, 1, 295)).toMatch(/hasta 300/); expect(validarAlta(1, 0, 0)).toMatch(/hectáreas/)
+  })
+  it('usa el nombre del cuadro si tiene, si no el número', () => {
+    expect(etiquetaCuadro({ i: 1, j: 1, nom: ' Lote del fondo ' }, 3)).toBe('Lote del fondo'); expect(etiquetaCuadro({ i: 1, j: 1 }, 3)).toBe('Cuadro 5')
+    const base = { finca_id: 'f', ha: 1, esp: 'pera', var: '', anio: 2020, dens: null, estado: 'joven' as const, nota: '' }
+    const cs = [{ id: 'x', f: { ...base, i: 0, j: 0 } }, { id: 'y', f: { ...base, i: 1, j: 0, nom: 'Fondo' } }, { id: 'z', f: { ...base, i: 2, j: 0 } }]
+    expect(nombresCuadros(['z', 'x'], cs, 3)).toBe('cuadros 1 y 3'); expect(nombresCuadros(['y', 'x'], cs, 3)).toBe('Cuadro 1 y Fondo')
+  })
+})

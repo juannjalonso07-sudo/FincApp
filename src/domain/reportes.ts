@@ -13,8 +13,8 @@ export function cuaderno(o: { temp: string; fincaId?: string; fincas: Row<Finca>
   const qs = (fincaId: string, ids: string[] | null | undefined) => {
     if (!ids || !ids.length) return 'Toda la finca'
     const cols = o.fincas.find((f) => f.id === fincaId)?.f.cols ?? 1
-    const n = ids.map((id) => o.cuadros?.find((c) => c.id === id)).filter(Boolean).map((c) => nroCuadro(c!.f, cols)).sort((a, b) => a - b)
-    return n.length ? n.join(', ') : 'Cuadros ya quitados'
+    const qs = ids.map((id) => o.cuadros?.find((c) => c.id === id)).filter(Boolean).map((c) => c!.f).sort((a, b) => nroCuadro(a, cols) - nroCuadro(b, cols))
+    return qs.length ? qs.map((c) => c.nom?.trim() || String(nroCuadro(c, cols))).join(', ') : 'Cuadros ya quitados'
   }
   const enT = (d: string) => temporada(d) === o.temp, deF = (id: string) => !o.fincaId || id === o.fincaId, ord = <T extends { f: { fecha: string } }>(a: T, b: T) => (a.f.fecha < b.f.fecha ? -1 : 1)
   const curas: Tabla = { titulo: 'Aplicaciones fitosanitarias', cols: ['Fecha', 'Finca', 'Cuadros', 'Producto', 'Principio activo', 'Dosis', 'Carencia (días)', 'Libre desde', 'Nota'], filas: [] }
