@@ -1,7 +1,7 @@
 # Base de datos de FincApp (Supabase)
 
 ## Qué hay en cada carpeta
-- `migrations/`: el esquema actual, como migraciones versionadas. Producción tiene aplicadas estas 5 y figuran en el historial de Supabase (*Database → Migrations*):
+- `migrations/`: el esquema actual, como migraciones versionadas. Producción tiene aplicadas todas las de esta carpeta y figuran en el historial de Supabase (*Database → Migrations*):
 
   | Versión | Migración | Qué hace |
   |---|---|---|
@@ -10,6 +10,7 @@
   | `20261207174232` | `op_log_solo_via_rpc` | Documenta que `op_log` no tiene policies a propósito: solo se usa por RPC. |
   | `20261207174233` | `indice_invites_org_id` | Índice para la clave foránea `invites.org_id`. |
   | `20261207174234` | `permisos_service_role_edge_functions` | Permisos que necesitan las Edge Functions con la clave `service_role`. |
+  | `20261207205532` | `regional_prices_unico_por_columnas` | Índice único de `regional_prices` por columnas, para que el upsert de `precios-mcba` funcione. |
 
 - `legacy/`: `0001`–`0004`, los archivos que se corrieron a mano en el SQL Editor antes del 7/12/2026. **No se vuelven a correr** (ver `legacy/README.md`).
 - `functions/`: Edge Functions.

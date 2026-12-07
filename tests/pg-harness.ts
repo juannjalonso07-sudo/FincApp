@@ -5,10 +5,10 @@ import { dirname, join } from 'node:path'
 
 const here = dirname(fileURLToPath(import.meta.url))
 
-/** Base vacía con los roles de Supabase simulados, sin migraciones. */
+/** Base vacía con los roles de Supabase simulados, sin migraciones. Como en Supabase, service_role saltea RLS. */
 export async function emptyDb() {
   const db = new PGlite()
-  await db.exec(`create role anon nologin; create role authenticated nologin; create role service_role nologin;`)
+  await db.exec(`create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;`)
   return db
 }
 
