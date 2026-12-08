@@ -47,7 +47,7 @@ export const metrosPorPixel = (lat: number, zoom: number) => 156543.03392 * Math
  */
 export interface CapaSat { url: string; etiquetas?: string; attr: string; tileSize: number; zoomOffset: number; maxNativeZoom: number; hd: boolean }
 export function capaSatelital(clave?: string): CapaSat {
-  const k = clave?.trim()
+  const k = clave?.replace(/\s+/g, '')   // al copiar la clave a veces se cuela un salto de línea
   if (k) {
     const b = 'https://static-map-tiles-api.arcgis.com/arcgis/rest/services/static-basemap-tiles-service/v1/arcgis/imagery', t = `?token=${encodeURIComponent(k)}`
     return { url: `${b}/static/tile/{z}/{y}/{x}${t}`, etiquetas: `${b}/labels/static/tile/{z}/{y}/{x}${t}`, tileSize: 512, zoomOffset: -1, maxNativeZoom: 19, hd: true,
