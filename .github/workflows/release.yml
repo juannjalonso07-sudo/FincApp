@@ -59,6 +59,7 @@ jobs:
           FINCAPP_NATIVO: '1'
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          VITE_ESRI_KEY: ${{ secrets.VITE_ESRI_KEY }}
           VITE_PRO_PRICE_ARS: ${{ vars.VITE_PRO_PRICE_ARS }}
           VITE_CONTACT_EMAIL: ${{ vars.VITE_CONTACT_EMAIL }}
           VITE_LEGAL_NAME: ${{ vars.VITE_LEGAL_NAME }}
