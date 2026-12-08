@@ -2,7 +2,9 @@ export type Dest = 'exportacion' | 'mercado_interno' | 'industria'
 export const DEST: Record<Dest, string> = { exportacion: 'Exportación', mercado_interno: 'Mercado interno', industria: 'Industria' }
 
 /** `geo`: contorno dibujado en el mapa, como [lat, lng]. */
-export interface Finca { n: string; dest: Dest; cols: number; rows: number; ha?: number; geo?: [number, number][] }
+/** `lug`: lugares marcados con ícono (casa, pozo, portón…). */
+export interface Lugar { id: string; t: string; n: string; p: [number, number] }
+export interface Finca { n: string; dest: Dest; cols: number; rows: number; ha?: number; geo?: [number, number][]; lug?: Lugar[] }
 /** `i`, `j`: columna y fila en la grilla (puede haber huecos). `nom`: nombre opcional que le pone el productor ("Lote del fondo"). */
 export interface Cuadro { finca_id: string; i: number; j: number; nom?: string; ha: number; esp: string; var: string; anio: number; dens: number | null; estado: 'vacio' | 'joven' | 'produccion'; nota: string }
 /** Producto fitosanitario del propio productor. La carencia sale de la ETIQUETA del producto. */

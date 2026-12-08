@@ -1,11 +1,11 @@
 // E2E modo local: rutas, fincas, mapa, curación→carencia, cosecha con cuadrilla, entregas, turnos, reportes, diálogos, legales, móvil, offline.
-const { chromium } = require('/opt/npm-tools/node_modules/playwright')
+const { chromium } = require(process.env.PW ?? '/opt/npm-tools/node_modules/playwright')
 let bad = 0; const ok = (n, c) => { console.log((c ? 'ok   ' : 'FAIL ') + n); if (!c) bad++ }
 const SHOTS = process.env.SHOTS
 ;(async () => {
   const b = await chromium.launch(); const ctx = await b.newContext({ viewport: { width: 1280, height: 820 } }); const p = await ctx.newPage()
   const errs = []; p.on('pageerror', (e) => errs.push(e.message)); p.on('dialog', (d) => { errs.push('dialogo nativo: ' + d.message()); d.dismiss() })
-  await ctx.route(/tiles\.maps\.eox\.at|arcgisonline|copernicus|open-meteo|wikipedia/, (r) => r.abort())
+  await ctx.route(/tiles\.maps\.eox\.at|arcgis|open-meteo|wikipedia/, (r) => r.abort())
   const nav = async (t) => { await p.click(`.side .nav:has-text("${t}")`); await p.waitForTimeout(250) }
   const shot = async (n) => { if (SHOTS) await p.screenshot({ path: `${SHOTS}/${n}.png` }) }
   await p.goto('http://localhost:4173/'); await p.waitForSelector('text=Empecemos por tu primera finca')
@@ -23,6 +23,20 @@ const SHOTS = process.env.SHOTS
   for (const [dx, dy] of [[0.4, 0.4], [0.6, 0.4], [0.6, 0.6], [0.4, 0.6]]) await p.mouse.click(m.x + m.width * dx, m.y + m.height * dy)
   ok('dibujo calcula hectáreas', /ha · 4 puntos/.test(await p.innerText('.map-hud'))); await shot('mapa-dibujo')
   await p.click('button:has-text("Guardar contorno")'); await p.waitForTimeout(300); ok('contorno guardado', await p.isVisible('text=Contorno guardado')); ok('marcador de la finca en el mapa', (await p.locator('.map-pin').count()) === 1)
+  ok('un solo mapa, sin selector de fuentes', (await p.locator('.chip:has-text("Esri")').count()) === 0)
+  await p.click('button:has-text("Editar contorno")'); ok('editar arranca con los puntos guardados', (await p.locator('.map-vtx').count()) === 4)
+  const ha0 = await p.innerText('.map-hud strong'); const mid = await p.locator('.map-mid').first().boundingBox()
+  await p.mouse.move(mid.x + 11, mid.y + 11); await p.mouse.down(); await p.mouse.move(mid.x + 11, mid.y - 50, { steps: 6 }); await p.mouse.up(); await p.waitForTimeout(150)
+  ok('arrastrar el + curva el borde (agrega un punto)', (await p.locator('.map-vtx').count()) === 5 && (await p.innerText('.map-hud strong')) !== ha0)
+  await p.click('.map-tools button:has-text("Deshacer")'); ok('deshacer vuelve atrás', (await p.locator('.map-vtx').count()) === 4)
+  await p.click('.map-tools button:has-text("Trazar con el dedo")'); const mb = await p.locator('.map').boundingBox(); await p.mouse.move(mb.x + mb.width * 0.3, mb.y + mb.height * 0.3); await p.mouse.down()
+  for (let t = 0; t <= 60; t++) { const a = (t / 60) * 2 * Math.PI; await p.mouse.move(mb.x + mb.width * (0.5 + 0.2 * Math.cos(a)), mb.y + mb.height * (0.5 + 0.2 * Math.sin(a))) }
+  await p.mouse.up(); await p.waitForTimeout(150); const nv = await p.locator('.map-vtx').count()
+  ok('trazo a mano alzada queda como contorno curvo y liviano', nv >= 6 && nv <= 60); await shot('mapa-trazo')
+  await p.click('button:has-text("Cancelar")'); ok('cancelar no cambia lo guardado', (await p.locator('.map-vtx').count()) === 0)
+  await p.click('button:has-text("Marcar lugar")'); const mc = await p.locator('.map').boundingBox(); await p.mouse.click(mc.x + mc.width * 0.5, mc.y + mc.height * 0.5)
+  ok('marcar lugar dentro del contorno', await p.isVisible('text=¿Qué hay acá?')); await p.click('.map-hud .chip:has-text("Pozo")'); await p.fill('.map-name', 'Pozo 2')
+  await p.click('button:has-text("Guardar lugar")'); await p.waitForTimeout(300); ok('lugar guardado con ícono', (await p.locator('.map-poi').count()) === 1 && await p.isVisible('text=Pozo 2 marcado')); await shot('mapa-lugar')
   await nav('Curación'); await p.click('button:has-text("Cargar productos de ejemplo")'); await p.waitForTimeout(300); await p.click('.chip:has-text("Lote del río")'); await p.click('button:has-text("Siguiente")')
   await p.locator('select').first().selectOption({ index: 1 }); await p.click('button:has-text("Siguiente")'); await p.click('button:has-text("Guardar")'); await p.waitForSelector('[role=status]')
   ok('guarda curación', true)
