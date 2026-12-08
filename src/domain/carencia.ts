@@ -8,11 +8,25 @@ export const diasCarencia = (p: Pick<Producto, 'c' | 'e'>, dest: Dest) => (dest 
 
 export interface Libre { fecha: string; producto: string; aplicada: string; dias: number }
 
-/** Fecha en que la finca queda libre: la carencia más larga entre todo lo aplicado (hasta `upto`, si se indica). */
-export function libreDe(fincaId: string, dest: Dest, curas: Row<Curacion>[], prods: Record<string, Producto>, upto?: string): Libre | null {
+/** Cuadros donde se aplicó una cura en esa finca; `null` = la finca entera (o una cura vieja, que se guardaba por finca). */
+export function cuadrosDeCura(c: Curacion, fincaId: string): string[] | null {
+  const sel = c.cuadros?.[fincaId]
+  return sel && sel.length ? sel : null
+}
+
+/** ¿La cura alcanza a esos cuadros de la finca? Sin `cuadros` se pregunta por la finca en general: cualquier cura en ella cuenta. */
+export function curaAlcanza(c: Curacion, fincaId: string, cuadros?: string[]): boolean {
+  if (!c.cu.includes(fincaId)) return false
+  const sel = cuadrosDeCura(c, fincaId)
+  if (!sel || !cuadros || !cuadros.length) return true
+  return cuadros.some((q) => sel.includes(q))
+}
+
+/** Fecha en que la finca (o esos cuadros, si se indican) queda libre: la carencia más larga entre todo lo aplicado (hasta `upto`, si se indica). */
+export function libreDe(fincaId: string, dest: Dest, curas: Row<Curacion>[], prods: Record<string, Producto>, upto?: string, cuadros?: string[]): Libre | null {
   let L: Libre | null = null
   for (const r of curas) {
-    if (!r.f.cu.includes(fincaId) || (upto && r.f.fecha > upto)) continue
+    if (!curaAlcanza(r.f, fincaId, cuadros) || (upto && r.f.fecha > upto)) continue
     for (const it of r.f.items) {
       const p = it.car ?? prods[it.p]; if (!p) continue
       const d = diasCarencia(p, dest), f = addDays(r.f.fecha, d)
@@ -32,11 +46,18 @@ export function estadoFinca(L: Libre | null, hoy: string): Estado {
   return { libre: false, faltan, L, progreso: Math.max(4, Math.min(99, Math.round((100 * pasados) / total))) }
 }
 
-/** ¿Se puede cosechar esa fecha? Considera solo curas hechas hasta esa fecha. */
-export function chequeoCosecha(fincaId: string, dest: Dest, fecha: string, curas: Row<Curacion>[], prods: Record<string, Producto>) {
-  const L = libreDe(fincaId, dest, curas, prods, fecha)
+/** ¿Se puede cosechar esa fecha? Considera solo curas hechas hasta esa fecha y, si se indican, solo las que alcanzan esos cuadros. */
+export function chequeoCosecha(fincaId: string, dest: Dest, fecha: string, curas: Row<Curacion>[], prods: Record<string, Producto>, cuadros?: string[]) {
+  const L = libreDe(fincaId, dest, curas, prods, fecha, cuadros)
   return { dentro: !!L && L.fecha > fecha, L }
 }
+
+/** Cuántos cuadros de la finca siguen en carencia hoy. Sirve para decir "3 de 8 cuadros en carencia" en vez de bloquear la finca entera. */
+export function cuadrosEnCarencia(fincaId: string, dest: Dest, cuadroIds: string[], curas: Row<Curacion>[], prods: Record<string, Producto>, hoy: string): string[] {
+  return cuadroIds.filter((q) => { const L = libreDe(fincaId, dest, curas, prods, undefined, [q]); return !!L && L.fecha > hoy })
+}
+
+export { nroCuadro } from './cuadros'
 
 /** Valida el producto antes de guardarlo. */
 export function validarProducto(p: Partial<Producto>): string | null {

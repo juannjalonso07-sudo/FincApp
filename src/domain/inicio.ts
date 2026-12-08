@@ -1,4 +1,4 @@
-import { estadoFinca, libreDe, type Row } from './carencia'
+import { cuadrosEnCarencia, estadoFinca, libreDe, type Row } from './carencia'
 import { addDays, diffDays, fmtDate, temporada } from './dates'
 import { fmtHora, resumenEntregas, stockBines, turnosDelDia } from './operaciones'
 import type { Cosecha, Cuadro, Curacion, Entrega, Finca, Producto, Riego, Tarea, Turno } from './types'
@@ -78,6 +78,10 @@ export function ultimosMovimientos(d: DatosInicio, n = 5): Movimiento[] {
 
 /** Estado de cosecha de cada finca: primero las que esperan, y entre ellas las que menos les falta. */
 export function estadoFincas(d: DatosInicio) {
-  return d.fincas.map((f) => ({ f, e: estadoFinca(libreDe(f.id, f.f.dest, d.curas, d.prods), d.hoy) }))
+  return d.fincas.map((f) => {
+    const e = estadoFinca(libreDe(f.id, f.f.dest, d.curas, d.prods), d.hoy), qs = d.cuadros.filter((c) => c.f.finca_id === f.id).map((c) => c.id)
+    const qc = e.libre ? 0 : cuadrosEnCarencia(f.id, f.f.dest, qs, d.curas, d.prods, d.hoy).length   // si la cura fue en algunos cuadros, el resto se puede cosechar
+    return { f, e, parcial: qc > 0 && qc < qs.length ? `${qc} de ${qs.length} cuadros` : '' }
+  })
     .sort((a, b) => Number(a.e.libre) - Number(b.e.libre) || a.e.faltan - b.e.faltan || a.f.f.n.localeCompare(b.f.f.n))
 }

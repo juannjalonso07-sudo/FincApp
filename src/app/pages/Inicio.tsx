@@ -50,11 +50,11 @@ export function Inicio({ go }: Nav) {
 
         <section className="card home-car"><div className="between"><h2>¿Qué se puede cosechar?</h2><Pill k={enCarencia ? 'warn' : 'ok'}>{enCarencia ? `${enCarencia} en carencia` : 'Todo libre'}</Pill></div>
           <p className="muted small">La carencia es la espera obligatoria después de curar. La barra muestra cuánto ya pasó.</p>
-          <div className="flist">{filas.map(({ f, e }) => { const esp = topEsp(cuadros, f.id); return <button key={f.id} className={`frow ${sel === f.id ? 'on' : ''}`} aria-pressed={sel === f.id} onClick={() => setSel(sel === f.id ? null : f.id)}>
+          <div className="flist">{filas.map(({ f, e, parcial }) => { const esp = topEsp(cuadros, f.id); return <button key={f.id} className={`frow ${sel === f.id ? 'on' : ''}`} aria-pressed={sel === f.id} onClick={() => setSel(sel === f.id ? null : f.id)}>
             <span className="f-n"><strong>{esp && <Fruit esp={esp} px={18} />}{f.f.n}</strong></span>
             <span className="f-p"><span className={`prog ${e.libre ? 'ok' : 'warn'}`} role="progressbar" aria-valuenow={e.progreso} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${e.progreso}%` }} /></span>
-              <span className={`f-s ${e.libre ? 'ok' : 'warn'}`}>{e.libre ? 'Listo para cosechar' : `Faltan ${e.faltan} ${e.faltan === 1 ? 'día' : 'días'} · libre el ${fmtDate(e.L!.fecha)}`}</span></span></button> })}</div>
-          {cur && <div className="detail"><p>{cur.e.L ? <>Última cura: <strong>{fmtDate(cur.e.L.aplicada)}</strong> con {cur.e.L.producto}. {cur.e.libre ? 'La espera ya terminó.' : <>Libre el <strong>{fmtDate(cur.e.L.fecha)}</strong>.</>}</> : 'Todavía no registraste curaciones en esta finca.'}</p>
+              <span className={`f-s ${e.libre ? 'ok' : 'warn'}`}>{e.libre ? 'Listo para cosechar' : `Faltan ${e.faltan} ${e.faltan === 1 ? 'día' : 'días'} · libre el ${fmtDate(e.L!.fecha)}${parcial ? ` · ${parcial}` : ''}`}</span></span></button> })}</div>
+          {cur && <div className="detail"><p>{cur.e.L ? <>Última cura: <strong>{fmtDate(cur.e.L.aplicada)}</strong> con {cur.e.L.producto}. {cur.e.libre ? 'La espera ya terminó.' : <>Libre el <strong>{fmtDate(cur.e.L.fecha)}</strong>.{cur.parcial && <> Solo {cur.parcial} están en carencia: los demás se pueden cosechar.</>}</>}</> : 'Todavía no registraste curaciones en esta finca.'}</p>
             <div className="quick"><button className="btn small" onClick={() => go('curacion', { fincaId: cur.f.id })}>Registrar cura</button><button className="btn small primary" onClick={() => go('cosecha', { fincaId: cur.f.id })}>Cargar cosecha</button></div></div>}
         </section>
 

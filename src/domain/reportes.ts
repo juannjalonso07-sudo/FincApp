@@ -1,21 +1,28 @@
 import type { Row } from './carencia'
 import { addDays, temporada } from './dates'
-import { DEST, ESTADO_ENTREGA, type Cosecha, type Curacion, type Entrega, type Finca, type Producto, type Riego } from './types'
-import { diasCarencia } from './carencia'
+import { DEST, ESTADO_ENTREGA, type Cosecha, type Cuadro, type Curacion, type Entrega, type Finca, type Producto, type Riego } from './types'
+import { cuadrosDeCura, diasCarencia, nroCuadro } from './carencia'
 
 export interface Tabla { titulo: string; cols: string[]; filas: (string | number)[][] }
 const dmy = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`
 
 /** Cuaderno de campo de una temporada: lo que pide un auditor (GlobalG.A.P., SENASA) y el empaque. */
-export function cuaderno(o: { temp: string; fincaId?: string; fincas: Row<Finca>[]; curas: Row<Curacion>[]; cosechas: Row<Cosecha>[]; riegos: Row<Riego>[]; entregas: Row<Entrega>[]; prods: Record<string, Producto> }): Tabla[] {
+export function cuaderno(o: { temp: string; fincaId?: string; fincas: Row<Finca>[]; curas: Row<Curacion>[]; cosechas: Row<Cosecha>[]; riegos: Row<Riego>[]; entregas: Row<Entrega>[]; prods: Record<string, Producto>; cuadros?: Row<Cuadro>[] }): Tabla[] {
   const fn = (id: string) => o.fincas.find((f) => f.id === id)?.f.n ?? '—', dest = (id: string) => o.fincas.find((f) => f.id === id)?.f.dest ?? 'mercado_interno'
+  /** "Toda la finca" o los números de cuadro ("1, 4, 7"), como los ve el productor en la grilla. */
+  const qs = (fincaId: string, ids: string[] | null | undefined) => {
+    if (!ids || !ids.length) return 'Toda la finca'
+    const cols = o.fincas.find((f) => f.id === fincaId)?.f.cols ?? 1
+    const qs = ids.map((id) => o.cuadros?.find((c) => c.id === id)).filter(Boolean).map((c) => c!.f).sort((a, b) => nroCuadro(a, cols) - nroCuadro(b, cols))
+    return qs.length ? qs.map((c) => c.nom?.trim() || String(nroCuadro(c, cols))).join(', ') : 'Cuadros ya quitados'
+  }
   const enT = (d: string) => temporada(d) === o.temp, deF = (id: string) => !o.fincaId || id === o.fincaId, ord = <T extends { f: { fecha: string } }>(a: T, b: T) => (a.f.fecha < b.f.fecha ? -1 : 1)
-  const curas: Tabla = { titulo: 'Aplicaciones fitosanitarias', cols: ['Fecha', 'Finca', 'Producto', 'Principio activo', 'Dosis', 'Carencia (días)', 'Libre desde', 'Nota'], filas: [] }
+  const curas: Tabla = { titulo: 'Aplicaciones fitosanitarias', cols: ['Fecha', 'Finca', 'Cuadros', 'Producto', 'Principio activo', 'Dosis', 'Carencia (días)', 'Libre desde', 'Nota'], filas: [] }
   for (const c of o.curas.filter((c) => enT(c.f.fecha)).sort(ord)) for (const cu of c.f.cu.filter(deF)) for (const it of c.f.items) {
     const p = o.prods[it.p], car = it.car ?? p; const d = car ? diasCarencia(car, dest(cu)) : 0
-    curas.filas.push([dmy(c.f.fecha), fn(cu), car?.n ?? p?.n ?? '—', p?.t ?? '', `${it.dosis} ${p?.u ?? ''}`.trim(), d, dmy(addDays(c.f.fecha, d)), c.f.nota ?? ''])
+    curas.filas.push([dmy(c.f.fecha), fn(cu), qs(cu, cuadrosDeCura(c.f, cu)), car?.n ?? p?.n ?? '—', p?.t ?? '', `${it.dosis} ${p?.u ?? ''}`.trim(), d, dmy(addDays(c.f.fecha, d)), c.f.nota ?? ''])
   }
-  const cos: Tabla = { titulo: 'Cosechas', cols: ['Fecha', 'Finca', 'Destino', 'Bines', 'Kg', 'Cosecha en carencia'], filas: o.cosechas.filter((c) => enT(c.f.fecha) && deF(c.f.cu)).sort(ord).map((c) => [dmy(c.f.fecha), fn(c.f.cu), DEST[c.f.dest], c.f.n, Math.round(c.f.n * c.f.kgBin), c.f.carencia ? `Sí: ${c.f.carencia.motivo}` : 'No']) }
+  const cos: Tabla = { titulo: 'Cosechas', cols: ['Fecha', 'Finca', 'Cuadros', 'Destino', 'Bines', 'Kg', 'Cosecha en carencia'], filas: o.cosechas.filter((c) => enT(c.f.fecha) && deF(c.f.cu)).sort(ord).map((c) => [dmy(c.f.fecha), fn(c.f.cu), qs(c.f.cu, c.f.cuadros), DEST[c.f.dest], c.f.n, Math.round(c.f.n * c.f.kgBin), c.f.carencia ? `Sí: ${c.f.carencia.motivo}` : 'No']) }
   const rie: Tabla = { titulo: 'Riegos', cols: ['Fecha', 'Finca', 'Horas', 'm³', 'mm'], filas: o.riegos.filter((r) => enT(r.f.fecha) && deF(r.f.cu)).sort(ord).map((r) => [dmy(r.f.fecha), fn(r.f.cu), r.f.horas, r.f.m3, r.f.mm]) }
   const ent: Tabla = { titulo: 'Entregas', cols: ['Fecha', 'Finca', 'Comprador', 'Remito', 'Bines', 'Kg', 'Precio/kg', 'Moneda', 'Estado'], filas: o.entregas.filter((e) => enT(e.f.fecha) && deF(e.f.cu)).sort(ord).map((e) => [dmy(e.f.fecha), fn(e.f.cu), e.f.comprador, e.f.remito, e.f.bins, e.f.kg, e.f.precio ?? '', e.f.moneda, ESTADO_ENTREGA[e.f.estado]]) }
   return [curas, cos, rie, ent]
