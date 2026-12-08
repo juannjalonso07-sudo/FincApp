@@ -21,7 +21,7 @@ export default defineConfig({
       workbox: {
         navigateFallback: 'index.html', navigateFallbackDenylist: [/\/descargar\//], globPatterns: ['**/*.{js,css,html,png,svg,woff2}'], maximumFileSizeToCacheInBytes: 4_000_000,
         // Imágenes satelitales ya vistas: quedan guardadas para usar el mapa en el campo sin señal.
-        runtimeCaching: [{ urlPattern: /^https:\/\/(tiles\.maps\.eox\.at|static-map-tiles-api\.arcgis\.com)\//, handler: 'CacheFirst',
+        runtimeCaching: [{ urlPattern: /^https:\/\/(tiles\.maps\.eox\.at|static-map-tiles-api\.arcgis\.com|ibasemaps-api\.arcgis\.com)\//, handler: 'CacheFirst',
           options: { cacheName: 'satelite', expiration: { maxEntries: 3000, maxAgeSeconds: 60 * 60 * 24 * 60 }, cacheableResponse: { statuses: [0, 200] } } }],
       },
     }),
