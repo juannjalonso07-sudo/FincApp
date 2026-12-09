@@ -7,5 +7,7 @@ const config: CapacitorConfig = {
   appName: 'FincApp',
   webDir: 'dist',
   android: { backgroundColor: '#FFFFFF' },
+  // Pantallas con cámara en la pantalla o muesca: Capacitor pasa las zonas seguras como --safe-area-inset-* (ver styles.css).
+  plugins: { SystemBars: { insetsHandling: 'css' } },
 }
 export default config
