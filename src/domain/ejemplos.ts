@@ -1,6 +1,6 @@
-import type { Producto } from './types'
+import type { Cuadro, Producto } from './types'
 import { addDays } from './dates'
-import { calcRiego } from './riego'
+import { calcularRiego, type RiegoCfg } from './riego'
 import { derivedId } from '../lib/ids'
 /**
  * PRODUCTOS DE EJEMPLO para empezar. Las carencias son orientativas:
@@ -50,8 +50,11 @@ export function fincaDeEjemplo(hoy: string, id: () => string): Item[] {
   add('cosecha', { cu: fincaId, fecha: addDays(hoy, -1), dest: 'exportacion', n: 8, kgBin: 380, carencia: null, cuadrilla, cuadros: c })
   add('entrega', { fecha: addDays(hoy, -6), cu: fincaId, dest: 'mercado_interno', comprador: 'Mercado Central (puesto 214)', remito: '0001-00004521', bins: 12, kg: 4800, precio: 650, moneda: 'ARS', estado: 'recibida' })
 
-  add('riegocfg', { finca_id: fincaId, caudal: 30 }, derivedId(fincaId, 'riegocfg'))
-  for (const dd of [-10, -6, -2]) add('riego', { cu: fincaId, fecha: addDays(hoy, dd), horas: 8, ...calcRiego(8, 30, 6) })
+  // Riego: goteo con 2 goteros de 4 L/h por planta; la app calcula el agua con las horas.
+  const cfg: RiegoCfg = { finca_id: fincaId, met: 'goteo', gpp: 2, qg: 4 }
+  add('riegocfg', { ...cfg }, derivedId(fincaId, 'riegocfg'))
+  const regados = out.filter((x) => x.entity === 'cuadro' && !x.fields.tipo).map((x) => ({ id: x.id, f: x.fields as unknown as Cuadro }))
+  for (const dd of [-10, -6, -2]) { const c = calcularRiego(cfg, regados, 8); if (c.ok) add('riego', { cu: fincaId, fecha: addDays(hoy, dd), horas: 8, cuadros: [], m3: c.r.m3, mm: c.r.mm, m3ha: c.r.m3ha, det: c.r.det, met: c.r.met }) }
   add('turno', { cu: fincaId, dias: [1, 4], hora: '06:00', horas: 8, resp: 'Pedro Gómez', activo: true })
 
   add('tarea', { t: 'Revisar trampas de grafolita', cu: fincaId, fecha: hoy, hecha: false })
