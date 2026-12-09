@@ -50,7 +50,7 @@ export function Mapa({ go }: Nav) {
     const opts = { tileSize: CAPA.tileSize, zoomOffset: CAPA.zoomOffset, maxNativeZoom: CAPA.maxNativeZoom, maxZoom: 20, crossOrigin: true }
     let errs = 0
     L.tileLayer(CAPA.url, { ...opts, attribution: CAPA.attr }).on('tileerror', () => { if (++errs === 4) setTileErr(true) }).on('tileload', () => { errs = 0; setTileErr(false) }).addTo(m)
-    if (CAPA.etiquetas) L.tileLayer(CAPA.etiquetas, opts).addTo(m)   // nombres de pueblos y rutas, como en Google Maps
+    if (CAPA.etiquetas) L.tileLayer(CAPA.etiquetas, { tileSize: 512, zoomOffset: -1, maxNativeZoom: 19, maxZoom: 20, crossOrigin: true }).addTo(m)   // nombres de pueblos y rutas, como en Google Maps
     m.on('zoomend', () => setZoom(m.getZoom()))
     shapes.current = L.layerGroup().addTo(m); draft.current = L.layerGroup().addTo(m); yo.current = L.layerGroup().addTo(m); mapRef.current = m
     return () => { m.remove(); mapRef.current = null }

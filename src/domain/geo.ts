@@ -47,11 +47,14 @@ export const metrosPorPixel = (lat: number, zoom: number) => 156543.03392 * Math
  */
 export interface CapaSat { url: string; etiquetas?: string; attr: string; tileSize: number; zoomOffset: number; maxNativeZoom: number; hd: boolean }
 export function capaSatelital(clave?: string): CapaSat {
-  const k = clave?.trim()
+  const k = clave?.replace(/\s+/g, '')   // al copiar la clave a veces se cuela un salto de línea
   if (k) {
-    const b = 'https://static-map-tiles-api.arcgis.com/arcgis/rest/services/static-basemap-tiles-service/v1/arcgis/imagery', t = `?token=${encodeURIComponent(k)}`
-    return { url: `${b}/static/tile/{z}/{y}/{x}${t}`, etiquetas: `${b}/labels/static/tile/{z}/{y}/{x}${t}`, tileSize: 512, zoomOffset: -1, maxNativeZoom: 19, hd: true,
-      attr: 'Powered by <a href="https://www.esri.com" target="_blank" rel="noopener">Esri</a> | Esri, Maxar, Earthstar Geographics' }
+    const t = `?token=${encodeURIComponent(k)}`
+    // La imagen viene del servicio World Imagery (tiles de 256 px); los nombres de lugares, del servicio de tiles estáticos (512 px).
+    return { url: `https://ibasemaps-api.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}${t}`,
+      etiquetas: `https://static-map-tiles-api.arcgis.com/arcgis/rest/services/static-basemap-tiles-service/v1/arcgis/imagery/labels/static/tile/{z}/{y}/{x}${t}`,
+      tileSize: 256, zoomOffset: 0, maxNativeZoom: 19, hd: true,
+      attr: 'Powered by <a href="https://www.esri.com" target="_blank" rel="noopener">Esri</a> | Source: Esri, Vantor, GeoEye, Earthstar Geographics, CNES/Airbus DS, USDA, USGS, AeroGRID, IGN, and the GIS User Community' }
   }
   return { url: 'https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2016_3857/default/g/{z}/{y}/{x}.jpg', tileSize: 256, zoomOffset: 0, maxNativeZoom: 15, hd: false,
     attr: 'Sentinel-2 cloudless — <a href="https://s2maps.eu" target="_blank" rel="noopener">s2maps.eu</a> by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2016)' }

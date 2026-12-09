@@ -192,8 +192,9 @@ describe('mapa', () => {
   })
   it('mide distancias en metros', () => { expect(distanciaM([-33, -68.8], [-33.001, -68.8])).toBeCloseTo(111.2, 0) })
   it('una sola imagen satelital: Esri con clave, EOX 2016 sin clave', () => {
-    const e = capaSatelital('abc'); expect(e.hd).toBe(true); expect(e.url).toContain('static-map-tiles-api.arcgis.com'); expect(e.url).toContain('token=abc'); expect(e.attr).toContain('Powered by')
+    const e = capaSatelital('abc'); expect(e.hd).toBe(true); expect(e.url).toContain('ibasemaps-api.arcgis.com/arcgis/rest/services/World_Imagery'); expect(e.etiquetas).toContain('imagery/labels'); expect(e.url).toContain('token=abc'); expect(e.attr).toContain('Powered by')
     const g = capaSatelital(''); expect(g.hd).toBe(false); expect(g.url).toContain('eox.at')
+    expect(capaSatelital(' ab\nc ').url).toContain('token=abc')   // sin espacios ni saltos de línea
     expect(capaSatelital(undefined).url).not.toContain('arcgisonline')   // el servicio sin clave no permite uso comercial
   })
 })
