@@ -8,6 +8,7 @@ import { useConfirm } from '../../ui/Dialog'
 import { download } from '../download'
 import { href } from '../router'
 import { CONTACTO } from './Legal'
+import { AvisosConfig } from '../AvisosCelular'
 
 const PRICE = Number(import.meta.env.VITE_PRO_PRICE_ARS ?? 0)
 const ars = (n: number) => n.toLocaleString('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 0 })
@@ -105,6 +106,7 @@ export function Cuenta() {
     <section className="card"><h2>Empresas</h2><div className="list">{a.orgs.map((o) => <div key={o.id} className={`row ${o.id === org.id ? 'on' : ''}`}><strong>{o.name}</strong><span className="muted small">{ROLE_NAME[o.role]} · {PLAN_INFO[o.plan].name}</span>
       {o.id === org.id ? <span className="pill2 ok">Abierta</span> : <button className="btn small" onClick={() => a.selectOrg(o.id)}>Abrir</button>}</div>)}</div>
       {cloud && <div className="inline"><input value={nueva} onChange={(e) => setNueva(e.target.value)} placeholder="Nombre de otra empresa" aria-label="Nombre de la nueva empresa" /><button className="btn" disabled={busy} onClick={() => void crear()}>Crear empresa</button></div>}</section>
+    <AvisosConfig />
     <section className="card"><h2>Privacidad</h2><p className="muted">Podés descargar todos tus datos en “Copias”. Por consultas sobre tus datos personales escribí a {CONTACTO}.</p>
       <p><a href={href('legal', { d: 'privacidad' })}>Política de privacidad</a> · <a href={href('legal', { d: 'terminos' })}>Términos</a></p></section>
     {cloud && <section className="card danger-zone"><h2>Borrar mi cuenta</h2><p className="muted">Borra tu usuario y tus empresas donde no hay otras personas. Si sos el único Dueño de una empresa con equipo, primero pasá la titularidad.</p>
