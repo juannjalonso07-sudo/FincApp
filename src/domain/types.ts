@@ -1,3 +1,4 @@
+export type Moneda = 'ARS' | 'USD'
 export type Dest = 'exportacion' | 'mercado_interno' | 'industria'
 export const DEST: Record<Dest, string> = { exportacion: 'Exportación', mercado_interno: 'Mercado interno', industria: 'Industria' }
 
@@ -19,7 +20,8 @@ export interface Finca { n: string; dest: Dest; cols: number; rows: number; ha?:
 export interface Cuadro { finca_id: string; i: number; j: number; w?: number; h?: number; forma?: string; tipo?: string; nom?: string; ha: number; esp: string; var: string; anio: number; dens: number | null; estado: 'vacio' | 'joven' | 'produccion'; nota: string; cond?: string; pie?: string; viv?: string; dh?: number | null; dp?: number | null; hil?: number | null; tplan?: string }
 /** Producto fitosanitario del propio productor. La carencia sale de la ETIQUETA del producto. */
 /** `plaga`: para qué se usa normalmente (se propone al cargar la cura). `foto`: foto del envase o la etiqueta, achicada, como `data:image/jpeg;base64,…`; sin foto se muestra una imagen predeterminada. */
-export interface Producto { n: string; t: string; c: number; e: number; d: number; u: string; pr: number | null; plaga?: string; foto?: string }   // c: días carencia mercado interno · e: exportación
+/** `pr`: precio por litro o kilo del envase (para Costos; null = sin cargar), en la moneda `prm` (pesos si no está). */
+export interface Producto { n: string; t: string; c: number; e: number; d: number; u: string; pr: number | null; prm?: Moneda; plaga?: string; foto?: string }   // c: días carencia mercado interno · e: exportación
 /** `car`: copia de la carencia del producto al momento de cargar la cura. Si después se edita o borra el producto, la cura no cambia. */
 /** `plaga`: plaga o enfermedad a la que apuntó esta aplicación (opcional; las curas viejas no la tienen). */
 export interface ItemCura { p: string; dosis: number; plaga?: string; car?: { n: string; c: number; e: number } }
@@ -48,10 +50,17 @@ export interface Entrega { fecha: string; cu: string; dest: Dest; comprador: str
 /** Fertilizante propio del productor. `N`, `P`, `K`: grado de la etiqueta en % (N, P₂O₅ y K₂O, como "15-15-15").
  *  `t`: presentación (granulado, soluble, líquido…). `otros`: otros nutrientes de la etiqueta ("Ca 19 %", "S 18 %").
  *  `d`, `u`: dosis habitual por ha y su unidad (kg/ha o L/ha). `dens`: densidad en kg/L, para pasar a kg los líquidos. `foto`: como en Producto. */
-export interface Fertilizante { n: string; t: string; N: number; P: number; K: number; otros?: string; d: number; u: 'kg/ha' | 'L/ha'; dens?: number | null; foto?: string }
+/** `pr`: precio por kg (o por litro si `u` es L/ha) para Costos, en la moneda `prm` (pesos si no está). */
+export interface Fertilizante { n: string; t: string; N: number; P: number; K: number; otros?: string; d: number; u: 'kg/ha' | 'L/ha'; dens?: number | null; foto?: string; pr?: number | null; prm?: Moneda }
 /** `g`: copia del grado del fertilizante al momento de cargar (si después se edita o borra el fertilizante, el registro no cambia). */
 export interface ItemFert { p: string; dosis: number; g?: { n: string; N: number; P: number; K: number; u: 'kg/ha' | 'L/ha'; dens?: number | null } }
 export type MetodoFert = 'fertirriego' | 'suelo' | 'foliar'
 /** Fertilización: como la cura (fincas `cu` y, por finca, `cuadros` elegidos), con el método, quién aplicó, el equipo y quién la indicó.
  *  `apl`, `maq`, `resp`, `hora`: opcionales; al corregir se mandan vacíos los que se borraron. */
 export interface Fertilizacion { fecha: string; cu: string[]; items: ItemFert[]; met: MetodoFert; nota: string; cuadros?: Record<string, string[]>; hora?: string; apl?: string; maq?: string; resp?: string }
+
+/** Configuración de riego de una finca (id `derivedId(fincaId, 'riegocfg')`). `costoM3`: lo que cuesta cada m³ regado (canon, energía del bombeo…), en `m3m` (pesos si no está). */
+export interface RiegoCfg { finca_id: string; caudal: number; costoM3?: number | null; m3m?: Moneda }
+export type CatGasto = 'agroquimicos' | 'fertilizantes' | 'mano_obra' | 'riego' | 'combustible' | 'maquinaria' | 'flete' | 'servicios' | 'impuestos' | 'otros'
+/** Gasto cargado a mano. `cu`: finca. `cuadros`: a qué cuadros va; vacío o ausente = toda la finca (se reparte por hectárea). `monto`: total del gasto. */
+export interface Gasto { fecha: string; cu: string; cuadros?: string[]; cat: CatGasto; desc: string; monto: number; moneda: Moneda; nota?: string }
