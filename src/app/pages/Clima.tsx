@@ -1,27 +1,29 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useSync } from '../DataProvider'
+import { metADias, metUrl, type Daily } from '../clima-met'
 
-const URL = 'https://api.open-meteo.com/v1/forecast'   // Open-Meteo: la API gratuita es NO comercial; para vender hace falta su plan pago
+// Pronóstico: MET Norway (gratis y con uso comercial permitido, CC BY 4.0). Ver clima-met.ts.
+const KEY = 'fincapp.wx2'   // 'fincapp.wx' era el formato de Open-Meteo
 const DIAS = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb']
-interface Daily { time: string[]; weathercode: number[]; temperature_2m_max: number[]; temperature_2m_min: number[]; precipitation_sum: number[]; windgusts_10m_max: number[] }
 interface Cache { t: number; lat: number; lng: number; daily: Daily }
 const ls = <T,>(k: string): T | null => { try { return JSON.parse(localStorage.getItem(k) || 'null') } catch { return null } }
 const hoyISO = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
 const day = (_i: number, iso: string) => { const k = Math.round((Date.parse(iso + 'T12:00:00') - Date.parse(hoyISO() + 'T12:00:00')) / 864e5); return k === 0 ? 'hoy' : k === 1 ? 'mañana' : DIAS[new Date(iso + 'T12:00:00').getDay()] }
 /** Solo los días de hoy en adelante: un pronóstico guardado hace días no muestra alertas viejas como si fueran de hoy. */
-const futuro = (D: Daily): Daily => { const h = hoyISO(), s = Math.max(0, D.time.findIndex((t) => t >= h)); const k = D.time.some((t) => t >= h) ? s : D.time.length; const c = <T,>(a: T[]) => a.slice(k); return { time: c(D.time), weathercode: c(D.weathercode), temperature_2m_max: c(D.temperature_2m_max), temperature_2m_min: c(D.temperature_2m_min), precipitation_sum: c(D.precipitation_sum), windgusts_10m_max: c(D.windgusts_10m_max) } }
+export const futuro = (D: Daily, dias = 5): Daily => { const h = hoyISO(), s = Math.max(0, D.time.findIndex((t) => t >= h)); const k = D.time.some((t) => t >= h) ? s : D.time.length; const c = <T,>(a: T[]) => a.slice(k, k + dias); return { time: c(D.time), tmax: c(D.tmax), tmin: c(D.tmin), lluvia: c(D.lluvia), viento: c(D.viento), rafaga: c(D.rafaga), tormenta: c(D.tormenta) } }
 
 export interface Alerta { k: 'bad' | 'warn'; t: string; s: string }
 export function alertas(D: Daily): Alerta[] {
   const out: Alerta[] = []
   for (let i = 0; i < Math.min(3, D.time.length); i++) {
-    const w = day(i, D.time[i]), mn = D.temperature_2m_min[i], mx = D.temperature_2m_max[i], c = D.weathercode[i], g = D.windgusts_10m_max[i], r = D.precipitation_sum[i]
+    const w = day(i, D.time[i]), mn = D.tmin[i], mx = D.tmax[i], tor = D.tormenta[i], g = D.rafaga[i], v = D.viento[i], r = D.lluvia[i]
     if (mn <= 0) out.push({ k: 'bad', t: `Helada ${w}`, s: `Mínima de ${Math.round(mn)} °C. Si hay flor o fruto chico, protegelos.` })
     else if (mn <= 2) out.push({ k: 'warn', t: `Riesgo de helada ${w}`, s: `Mínima de ${Math.round(mn)} °C.` })
-    if (c === 96 || c === 99) out.push({ k: 'bad', t: `Tormenta con riesgo de granizo ${w}`, s: 'Revisá las mallas antigranizo y no dejes bines a la intemperie.' })
-    else if (c === 95) out.push({ k: 'warn', t: `Tormenta eléctrica ${w}`, s: 'Postergá curaciones y cosecha.' })
-    if (g >= 60) out.push({ k: 'warn', t: `Viento fuerte ${w}`, s: `Ráfagas de hasta ${Math.round(g)} km/h. No conviene pulverizar.` })
-    if (r >= 20 && c < 95) out.push({ k: 'warn', t: `Lluvia fuerte ${w}`, s: `${Math.round(r)} mm esperados: un riego sobra y una cura se lavaría.` })
+    if (tor) out.push({ k: 'bad', t: `Tormenta ${w}`, s: 'Puede traer granizo: revisá las mallas antigranizo, no dejes bines a la intemperie y postergá curaciones y cosecha.' })
+    // MET da ráfagas solo en algunas zonas; donde no hay, se avisa por viento sostenido.
+    if (g != null && g >= 60) out.push({ k: 'warn', t: `Viento fuerte ${w}`, s: `Ráfagas de hasta ${Math.round(g)} km/h. No conviene pulverizar.` })
+    else if (v >= 30) out.push({ k: 'warn', t: `Viento fuerte ${w}`, s: `Viento de hasta ${Math.round(v)} km/h. No conviene pulverizar.` })
+    if (r >= 20 && !tor) out.push({ k: 'warn', t: `Lluvia fuerte ${w}`, s: `${Math.round(r)} mm esperados: un riego sobra y una cura se lavaría.` })
     if (mx >= 38) out.push({ k: 'warn', t: `Calor extremo ${w}`, s: `Máxima de ${Math.round(mx)} °C. Cosechá temprano.` })
   }
   return out
@@ -31,7 +33,7 @@ export function alertas(D: Daily): Alerta[] {
 export function Clima({ onAlertas }: { onAlertas?: (a: Alerta[]) => void } = {}) {
   const sync = useSync()
   const [loc, setLoc] = useState(() => ls<{ lat: number; lng: number }>('fincapp.loc'))
-  const [cache, setCache] = useState(() => ls<Cache>('fincapp.wx'))
+  const [cache, setCache] = useState(() => ls<Cache>(KEY))
   const [msg, setMsg] = useState<string | null>(null), [busy, setBusy] = useState(false), [f, setF] = useState({ lat: '', lng: '' })
 
   const refresh = useCallback(async (force: boolean, l = loc) => {
@@ -40,9 +42,8 @@ export function Clima({ onAlertas }: { onAlertas?: (a: Alerta[]) => void } = {})
     if (!navigator.onLine) { if (force) setMsg('Sin conexión: te muestro el último pronóstico guardado.'); return }
     setBusy(true); setMsg(null)
     try {
-      const r = await fetch(`${URL}?latitude=${l.lat}&longitude=${l.lng}&timezone=auto&forecast_days=5&daily=weathercode,temperature_2m_max,temperature_2m_min,precipitation_sum,windgusts_10m_max`)
-      const j = await r.json(); if (!j?.daily) throw new Error()
-      const c: Cache = { t: Date.now(), lat: l.lat, lng: l.lng, daily: j.daily }; localStorage.setItem('fincapp.wx', JSON.stringify(c)); setCache(c)
+      const r = await fetch(metUrl(l.lat, l.lng)); if (!r.ok) throw new Error(String(r.status))
+      const c: Cache = { t: Date.now(), lat: l.lat, lng: l.lng, daily: metADias(await r.json()) }; localStorage.setItem(KEY, JSON.stringify(c)); setCache(c)
     } catch { setMsg('No se pudo actualizar el pronóstico ahora.') } finally { setBusy(false) }
   }, [loc, cache, busy])
   useEffect(() => { void refresh(false) }, [loc, sync.status]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -61,6 +62,6 @@ export function Clima({ onAlertas }: { onAlertas?: (a: Alerta[]) => void } = {})
   return <section className="card wx"><div className="between"><div><h2>Clima</h2><p className="muted small">Próximos 5 días en tu campo</p></div><button className="btn small ghost" disabled={busy} onClick={() => void refresh(true)}>{busy ? 'Actualizando…' : 'Actualizar'}</button></div>
     {onAlertas ? (al.length ? <p className="note warn small">{al.length === 1 ? 'Hay 1 alerta' : `Hay ${al.length} alertas`} de clima en “Para hoy”.</p> : <p className="note ok small">Sin alertas de helada, tormenta ni viento fuerte.</p>)
       : al.length ? <ul className="wxa">{al.map((a, i) => <li key={i} className={a.k}><strong>{a.t}</strong><span>{a.s}</span></li>)}</ul> : <p className="note ok">Sin alertas: no se esperan heladas ni tormentas fuertes en los próximos 3 días.</p>}
-    <div className="wxd">{D.time.map((t, i) => <div key={t} className="wxday"><b>{day(i, t)}</b><span className="mx">{Math.round(D.temperature_2m_max[i])}°</span><span className="mn">{Math.round(D.temperature_2m_min[i])}°</span><span className="rn">{D.precipitation_sum[i] >= 1 ? `${Math.round(D.precipitation_sum[i])} mm` : '–'}</span></div>)}</div>
-    <p className="muted small">Actualizado {age < 2 ? 'recién' : age < 90 ? `hace ${age} min` : `hace ${Math.round(age / 60)} h`}{age > 720 ? ' · puede estar desactualizado' : ''} · Datos: Open-Meteo. Es un pronóstico, no una garantía. {msg}</p></section>
+    <div className="wxd">{D.time.map((t, i) => <div key={t} className="wxday"><b>{day(i, t)}</b><span className="mx">{Math.round(D.tmax[i])}°</span><span className="mn">{Math.round(D.tmin[i])}°</span><span className="rn">{D.lluvia[i] >= 1 ? `${Math.round(D.lluvia[i])} mm` : '–'}</span></div>)}</div>
+    <p className="muted small">Actualizado {age < 2 ? 'recién' : age < 90 ? `hace ${age} min` : `hace ${Math.round(age / 60)} h`}{age > 720 ? ' · puede estar desactualizado' : ''} · Datos de <a href="https://www.met.no/en" target="_blank" rel="noreferrer">MET Norway</a> (CC BY 4.0). Es un pronóstico, no una garantía. {msg}</p></section>
 }
