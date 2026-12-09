@@ -76,7 +76,7 @@ Un plan Pro vencido vuelve a Gratis automáticamente (`plan_expires_at`).
 8. **Legal**: términos, política de privacidad y registro de bases de datos (Ley 25.326, AAIP) antes de cobrar.
 
 ## 7. Licencias de terceros (para uso comercial)
-- Open-Meteo: la API gratuita es **no comercial** → plan pago al vender.
+- Clima: **MET Norway** (Locationforecast 2.0). Gratis y con uso comercial permitido (CC BY 4.0 / NLOD 2.0); hay que citar "Datos de MET Norway". Open-Meteo se dejó porque su API gratuita es solo no comercial. Si el tráfico crece mucho, MET pide pasar las consultas por un servidor propio con cache.
 - Mapa: una sola imagen satelital. **Esri con clave propia** de ArcGIS Location Platform (`VITE_ESRI_KEY`): apps comerciales permitidas, gratis hasta 2 M de tiles/mes y después USD 0,15 cada mil; hay que mostrar "Powered by Esri". El servicio de Esri **sin clave** (`server.arcgisonline.com`) no se puede usar comercialmente.
 - Sin clave, el mapa usa Sentinel-2 cloudless 2016 de EOX (CC BY 4.0, uso comercial citando la fuente; 10 m por píxel).
 - React, Vite, Supabase client, idb, Leaflet: MIT/BSD/Apache. Inter: OFL.

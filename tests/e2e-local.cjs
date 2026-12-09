@@ -5,7 +5,7 @@ const SHOTS = process.env.SHOTS
 ;(async () => {
   const b = await chromium.launch(); const ctx = await b.newContext({ viewport: { width: 1280, height: 820 } }); const p = await ctx.newPage()
   const errs = []; p.on('pageerror', (e) => errs.push(e.message)); p.on('dialog', (d) => { errs.push('dialogo nativo: ' + d.message()); d.dismiss() })
-  await ctx.route(/tiles\.maps\.eox\.at|arcgis|open-meteo|wikipedia/, (r) => r.abort())
+  await ctx.route(/tiles\.maps\.eox\.at|arcgis|api\.met\.no|wikipedia/, (r) => r.abort())
   const nav = async (t) => { await p.click(`.side .nav:has-text("${t}")`); await p.waitForTimeout(250) }
   const shot = async (n) => { if (SHOTS) await p.screenshot({ path: `${SHOTS}/${n}.png` }) }
   await p.goto('http://localhost:4173/'); await p.waitForSelector('text=Empecemos por tu primera finca')
@@ -74,7 +74,7 @@ const SHOTS = process.env.SHOTS
   { // Curas por cuadro, en una base nueva: se cura solo el cuadro 1 y el resto de la finca se puede cosechar.
     const c2 = await b.newContext({ viewport: { width: 1280, height: 820 } }), q = await c2.newPage()
     q.on('pageerror', (e) => errs.push(e.message)); q.on('dialog', (d) => { errs.push('dialogo nativo: ' + d.message()); d.dismiss() })
-    await c2.route(/tiles\.maps\.eox\.at|arcgisonline|copernicus|open-meteo|wikipedia/, (r) => r.abort())
+    await c2.route(/tiles\.maps\.eox\.at|arcgisonline|copernicus|api\.met\.no|wikipedia/, (r) => r.abort())
     const nav2 = async (t) => { await q.click(`.side .nav:has-text("${t}")`); await q.waitForTimeout(250) }, celda = (n) => q.locator(`.cpick .cell:has(b.nro:text-is("${n}"))`)
     await q.goto('http://localhost:4173/'); await q.waitForSelector('text=Empecemos por tu primera finca')
     await nav2('Fincas'); await q.fill('label:has-text("Nombre") input', 'Chacra'); await q.click('button:has-text("Guardar finca")'); await q.waitForSelector('[data-cell]')
