@@ -1,4 +1,5 @@
-import { Component, Fragment, useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { Component, Fragment, useEffect, useState, useSyncExternalStore, type FormEvent, type ReactNode } from 'react'
+import { alCambiarActualizacion, estadoActualizacion } from './actualizar'
 import { AuthProvider, markPendingConsent, useAuth } from './AuthProvider'
 import { DataProvider, useData, useSync } from './DataProvider'
 import { PLAN_INFO, ROLE_NAME, can } from '../plans/plans'
@@ -130,7 +131,7 @@ function Shell() {
         {engine && sync.status !== 'syncing' && <button className="btn small" onClick={() => void engine.syncNow()}><Icon n="sync" size={16} />Sincronizar</button>}
         {manual && <button className="btn small" onClick={() => { setTheme('auto'); setDark(document.documentElement.dataset.theme === 'dark') }}>Auto</button>}
         <button className="btn small icon" aria-label={dark ? 'Tema claro' : 'Tema oscuro'} onClick={() => { setTheme(dark ? 'light' : 'dark'); setDark(!dark) }}><Icon n={dark ? 'sol' : 'luna'} /></button></header>
-      <InviteBanner /><FailedNotice />
+      <AvisoActualizacion /><InviteBanner /><FailedNotice />
       <div key={page + (route.params.f ?? '')}>
         {page === 'inicio' && <Inicio {...nav} />}{page === 'mapa' && <Mapa {...nav} />}{page === 'fincas' && <Fincas {...nav} />}{page === 'curacion' && <Curacion {...nav} />}{page === 'cosecha' && <Cosecha {...nav} />}
         {page === 'entregas' && <Entregas {...nav} />}{page === 'riego' && <Riego {...nav} />}{page === 'cuadrillas' && <Cuadrillas />}{page === 'tareas' && <Tareas />}{page === 'mercado' && <Mercado />}{page === 'reportes' && <Reportes {...nav} />}
@@ -141,6 +142,15 @@ function Shell() {
 }
 
 /** Invitación a otra empresa cuando ya tenés una: se acepta sin perder la actual. */
+function AvisoActualizacion() {
+  const e = useSyncExternalStore(alCambiarActualizacion, estadoActualizacion), [busy, setBusy] = useState(false)
+  if (e.tipo === 'nada') return null
+  if (e.tipo === 'apk') return <div className="banner info" role="status"><strong>Hay una versión nueva de FincApp ({e.version}).</strong> <span className="small">Esta trae mejoras que necesitan bajar la app de nuevo. Tus datos no se pierden.</span>
+    <div className="quick"><a className="btn small primary" href={e.url}>Descargar e instalar</a></div></div>
+  return <div className="banner info" role="status"><strong>Versión nueva lista ({e.version}).</strong> <span className="small">Se aplica sola la próxima vez que abras FincApp, o ahora en un toque.</span>
+    <div className="quick"><button className={`btn small primary ${busy ? 'busy' : ''}`} disabled={busy} onClick={() => { setBusy(true); void e.aplicar().catch(() => setBusy(false)) }}>Actualizar ahora</button></div></div>
+}
+
 function InviteBanner() {
   const a = useAuth(); const token = new URLSearchParams(location.search).get('invite'), [err, setErr] = useState<string | null>(null), [busy, setBusy] = useState(false)
   if (!token || a.mode !== 'cloud') return null

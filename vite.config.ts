@@ -6,10 +6,12 @@ import { readFileSync } from 'node:fs'
 // FINCAPP_NATIVO=1: build para la app de Android (Capacitor). Sin service worker ni página de descarga: los archivos ya vienen en el instalador.
 const nativo = process.env.FINCAPP_NATIVO === '1'
 // Versión visible en Cuenta: la de package.json + fecha y hora del build (hora argentina), para saber qué versión está instalada.
-const version = `${JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version} · ${new Date().toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}`
+// FINCAPP_BUILD: número de corrida de GitHub Actions; las apps instaladas lo usan para saber si hay una versión nueva.
+const build = Number(process.env.FINCAPP_BUILD || 0)
+const version = `${build ? `1.0.${build}` : JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version} · ${new Date().toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}`
 
 export default defineConfig({
-  define: { __APP_VERSION__: JSON.stringify(version) },
+  define: { __APP_VERSION__: JSON.stringify(version), __APP_BUILD__: JSON.stringify(build) },
   base: process.env.VITE_BASE ?? '/',   // GitHub Pages de proyecto: '/<repo>/'
   plugins: [
     react(),

@@ -5,6 +5,9 @@ use tauri::Manager;
 
 fn main() {
     tauri::Builder::default()
+        // Actualización automática: la app busca la versión nueva al abrir (src/app/actualizar.ts).
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init())
         .setup(|app| {
             if let Some(ventana) = app.get_webview_window("main") {
                 limpiar_version_vieja(&ventana);

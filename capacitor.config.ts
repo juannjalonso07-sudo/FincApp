@@ -8,6 +8,11 @@ const config: CapacitorConfig = {
   webDir: 'dist',
   android: { backgroundColor: '#FFFFFF' },
   // Pantallas con cámara en la pantalla o muesca: Capacitor pasa las zonas seguras como --safe-area-inset-* (ver styles.css).
-  plugins: { SystemBars: { insetsHandling: 'css' } },
+  plugins: {
+    SystemBars: { insetsHandling: 'css' },
+    // Actualizaciones de la web sin reinstalar (src/app/actualizar.ts), en modo manual y sin servidores de terceros:
+    // los paquetes salen del último release de GitHub. Sin estadísticas ni canales de Capgo.
+    CapacitorUpdater: { autoUpdate: false, updateUrl: '', statsUrl: '', channelUrl: '', appReadyTimeout: 15000 },
+  },
 }
 export default config
