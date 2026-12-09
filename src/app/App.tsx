@@ -123,9 +123,9 @@ function Shell() {
   return <div className="shell">
     <nav className={`side ${more ? 'open' : ''}`} aria-label="Principal">
       <div className="brand"><Logo size={30} /><span>FincApp{a.orgs.length > 1 ? <select className="org-pick" value={org.id} aria-label="Empresa" onChange={(e) => a.selectOrg(e.target.value)}>{a.orgs.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select> : <small>{org.name}</small>}</span></div>
-      {items.filter((p) => !p.sec).map(link)}<div className="nav-sep" />{items.filter((p) => p.sec).map(link)}
-      <button className="nav more" aria-expanded={more} onClick={() => setMore(!more)}><Icon n="mas" />Más</button>
-      <div className="grow" /><div className="who"><span className="avatar" aria-hidden="true">{initials(who)}</span><strong title={who}>{who}</strong><span>{ROLE_NAME[org.role]} · <span className={`plan-badge ${org.plan === 'pro' ? 'pro' : ''}`}>Plan {PLAN_INFO[org.plan].name}</span></span>
+      <div className="side-links">{items.filter((p) => !p.sec).map(link)}<div className="nav-sep" />{items.filter((p) => p.sec).map(link)}
+        <button className="nav more" aria-expanded={more} onClick={() => setMore(!more)}><Icon n="mas" />Más</button></div>
+      <div className="who"><span className="avatar" aria-hidden="true">{initials(who)}</span><strong title={who}>{who}</strong><span>{ROLE_NAME[org.role]} · <span className={`plan-badge ${org.plan === 'pro' ? 'pro' : ''}`}>Plan {PLAN_INFO[org.plan].name}</span></span>
         {a.mode === 'cloud' && <button className="btn small ghost out" onClick={() => void salir()}><Icon n="salir" size={16} />Cerrar sesión</button>}</div></nav>
     {more && <div className="more-scrim" onClick={() => setMore(false)} />}
     <main>
