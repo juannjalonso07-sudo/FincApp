@@ -32,6 +32,7 @@ const P: Record<string, string> = {
   mover: 'M12 3v18M3 12h18M12 3 9.5 5.5M12 3l2.5 2.5M12 21l-2.5-2.5M12 21l2.5-2.5M3 12l2.5-2.5M3 12l2.5 2.5M21 12l-2.5-2.5M21 12l-2.5 2.5',
   piche: 'M3 16a8 7 0 0 1 16 0zM7.5 10.5V16M11 9v7M14.5 10.5V16M18.5 13.5 22 12l-1 3.5M5.5 16v2.5M16.5 16v2.5',
   enviar: 'M4 12 20 4l-4 16-4-6.5zM12 13.5 20 4',
+  cerrar: 'M6 6l12 12M18 6 6 18',
   sync: 'M20 11a8 8 0 0 0-14.3-4.9L4 8M4 4v4h4M4 13a8 8 0 0 0 14.3 4.9L20 16M20 20v-4h-4',
 }
 export function Icon({ n, size = 18 }: { n: keyof typeof P | string; size?: number }) {
