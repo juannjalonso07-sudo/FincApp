@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <application
         android:allowBackup="true"
@@ -41,4 +42,7 @@
     <!-- Ubicación: botón "Mi ubicación" del mapa y del clima. Solo se pide cuando la persona lo toca. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <!-- Avisos al celular: el plugin de notificaciones locales pide alarmas exactas, pero FincApp no las necesita
+         (un aviso de las 7 puede llegar unos minutos tarde) y Google Play las restringe. Se quita el permiso. -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" tools:node="remove" />
 </manifest>
