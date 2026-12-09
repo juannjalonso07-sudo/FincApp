@@ -10,6 +10,7 @@ import { supabase } from '../supabase/client'
 import { Inicio } from './pages/Inicio'
 import { Fincas } from './pages/Fincas'
 import { Curacion } from './pages/Curacion'
+import { Fertilizacion } from './pages/Fertilizacion'
 import { Cosecha } from './pages/Cosecha'
 import { Riego } from './pages/Riego'
 import { Tareas } from './pages/Tareas'
@@ -103,7 +104,7 @@ function OrgSetup() {
 
 const PAGES: { k: string; t: string; main?: boolean; sec?: 'op' | 'cuenta' }[] = [
   { k: 'inicio', t: 'Inicio', main: true }, { k: 'mapa', t: 'Mapa', main: true }, { k: 'fincas', t: 'Fincas' }, { k: 'curacion', t: 'Curación', main: true }, { k: 'cosecha', t: 'Cosecha', main: true },
-  { k: 'entregas', t: 'Entregas' }, { k: 'riego', t: 'Riego' }, { k: 'cuadrillas', t: 'Cuadrillas' }, { k: 'tareas', t: 'Tareas' }, { k: 'mercado', t: 'Mercado' }, { k: 'reportes', t: 'Reportes' },
+  { k: 'fertilizacion', t: 'Fertilización' }, { k: 'entregas', t: 'Entregas' }, { k: 'riego', t: 'Riego' }, { k: 'cuadrillas', t: 'Cuadrillas' }, { k: 'tareas', t: 'Tareas' }, { k: 'mercado', t: 'Mercado' }, { k: 'reportes', t: 'Reportes' },
   { k: 'miembros', t: 'Equipo', sec: 'cuenta' }, { k: 'plan', t: 'Plan', sec: 'cuenta' }, { k: 'copias', t: 'Copias', sec: 'cuenta' }, { k: 'cuenta', t: 'Cuenta', sec: 'cuenta' },
 ]
 function Shell() {
@@ -133,7 +134,7 @@ function Shell() {
         <button className="btn small icon" aria-label={dark ? 'Tema claro' : 'Tema oscuro'} onClick={() => { setTheme(dark ? 'light' : 'dark'); setDark(!dark) }}><Icon n={dark ? 'sol' : 'luna'} /></button></header>
       <AvisoActualizacion /><InviteBanner /><FailedNotice />
       <div key={page + (route.params.f ?? '')}>
-        {page === 'inicio' && <Inicio {...nav} />}{page === 'mapa' && <Mapa {...nav} />}{page === 'fincas' && <Fincas {...nav} />}{page === 'curacion' && <Curacion {...nav} />}{page === 'cosecha' && <Cosecha {...nav} />}
+        {page === 'inicio' && <Inicio {...nav} />}{page === 'mapa' && <Mapa {...nav} />}{page === 'fincas' && <Fincas {...nav} />}{page === 'curacion' && <Curacion {...nav} />}{page === 'fertilizacion' && <Fertilizacion {...nav} />}{page === 'cosecha' && <Cosecha {...nav} />}
         {page === 'entregas' && <Entregas {...nav} />}{page === 'riego' && <Riego {...nav} />}{page === 'cuadrillas' && <Cuadrillas />}{page === 'tareas' && <Tareas />}{page === 'mercado' && <Mercado />}{page === 'reportes' && <Reportes {...nav} />}
         {page === 'miembros' && <Miembros />}{page === 'plan' && <PlanPage />}{page === 'copias' && <Copias />}{page === 'cuenta' && <Cuenta />}
       </div>
