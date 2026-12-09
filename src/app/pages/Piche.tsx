@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useAuth } from '../AuthProvider'
 import { supabase } from '../../supabase/client'
-import { href } from '../router'
+import { go, href, useRoute } from '../router'
 import { PLAN_INFO } from '../../plans/plans'
 import { Icon } from '../../ui/icons'
 
@@ -36,20 +36,43 @@ export function Texto({ t }: { t: string }) {
   return <>{out}</>
 }
 
-export function Piche() {
+/** Botón flotante de Piche: está en todas las pantallas y abre el chat en un panel al costado (en el celular, a pantalla completa).
+ *  El panel queda montado después de abrirlo, así una respuesta que llega con el panel cerrado no se pierde. */
+export function PicheFlotante() {
+  const route = useRoute(), [abierto, setAbierto] = useState(false), [usado, setUsado] = useState(false), [nueva, setNueva] = useState(false)
+  const abrir = () => { setAbierto(true); setUsado(true); setNueva(false) }
+  // Enlaces viejos a #/piche: abren el panel sobre Inicio.
+  useEffect(() => { if (route.page === 'piche') { abrir(); go('inicio') } }, [route.page])
+  useEffect(() => {
+    if (!abierto) return
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setAbierto(false) }
+    addEventListener('keydown', esc); return () => removeEventListener('keydown', esc)
+  }, [abierto])
+  return <>
+    {!abierto && <button className="piche-fab" onClick={abrir} aria-label="Abrir Piche, tu asistente del campo" title="Preguntale a Piche">
+      <Icon n="piche" size={28} /><span>Piche</span>{nueva && <i className="piche-punto" aria-label="Respuesta nueva" />}</button>}
+    {usado && <aside className={`piche-panel ${abierto ? 'abierto' : ''}`} role="dialog" aria-modal="false" aria-label="Piche, tu asistente del campo" hidden={!abierto}>
+      <PicheChat abierto={abierto} onCerrar={() => setAbierto(false)} onRespuesta={() => { if (!abierto) setNueva(true) }} />
+    </aside>}
+  </>
+}
+
+function PicheChat({ abierto, onCerrar, onRespuesta }: { abierto: boolean; onCerrar: () => void; onRespuesta: () => void }) {
   const a = useAuth(), org = a.org!
   const [chat, setChat] = useState<Msg[]>(() => leerChat(org.id)), [txt, setTxt] = useState(''), [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null), [uso, setUso] = useState<{ usadas: number; tope: number } | null>(null), [online, setOnline] = useState(navigator.onLine)
-  const fin = useRef<HTMLDivElement>(null)
+  const fin = useRef<HTMLDivElement>(null), campo = useRef<HTMLTextAreaElement>(null)
   const nube = a.mode === 'cloud' && !!supabase
 
+  useEffect(() => { setChat(leerChat(org.id)); setErr(null) }, [org.id])
   useEffect(() => { localStorage.setItem(clave(org.id), JSON.stringify(chat.slice(-60))) }, [chat, org.id])
-  useEffect(() => { fin.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }) }, [chat.length, busy])
+  useEffect(() => { if (abierto) fin.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }) }, [chat.length, busy, abierto])
+  useEffect(() => { if (abierto && matchMedia('(min-width: 721px)').matches) campo.current?.focus() }, [abierto])
   useEffect(() => { const on = () => setOnline(true), off = () => setOnline(false); addEventListener('online', on); addEventListener('offline', off); return () => { removeEventListener('online', on); removeEventListener('offline', off) } }, [])
   useEffect(() => {
-    if (!nube || !online) return
+    if (!nube || !online || !abierto) return
     void supabase!.rpc('piche_estado', { p_org: org.id }).then(({ data }) => { if (data) setUso({ usadas: data.usadas, tope: data.limite }) })
-  }, [nube, online, org.id])
+  }, [nube, online, org.id, abierto])
 
   const quedan = uso ? Math.max(0, uso.tope - uso.usadas) : null
   const sinConsultas = quedan === 0
@@ -67,34 +90,40 @@ export function Piche() {
         if (body?.limite) setUso({ usadas: body.usadas, tope: body.tope })
         throw new Error(m)
       }
-      setChat([...nuevo, { role: 'assistant', content: data.respuesta }]); setUso({ usadas: data.usadas, tope: data.tope })
+      setChat([...nuevo, { role: 'assistant', content: data.respuesta }]); setUso({ usadas: data.usadas, tope: data.tope }); onRespuesta()
     } catch (e: any) { setChat(chat); setTxt(q); setErr(e.message) } finally { setBusy(false) }
   }
   const submit = (e: FormEvent) => { e.preventDefault(); void enviar(txt) }
 
-  return <div className="page piche">
-    <div className="between"><h1>Piche</h1>{chat.length > 0 && !busy && <button className="btn small ghost" onClick={() => { setChat([]); setErr(null) }}>Nueva conversación</button>}</div>
-    <p className="muted">Tu asistente del campo. Preguntale sobre plagas, curaciones, riego, cosecha, mercados o cómo usar FincApp. También puede mirar lo que cargaste en la app.</p>
+  return <>
+    <header className="piche-cab">
+      <span className="piche-avatar" aria-hidden="true"><Icon n="piche" size={24} /></span>
+      <div className="piche-titulo"><strong>Piche</strong><small>{busy ? 'Pensando…' : 'Tu asistente del campo'}</small></div>
+      {chat.length > 0 && !busy && <button className="btn small ghost" onClick={() => { setChat([]); setErr(null) }}>Nueva</button>}
+      <button className="btn small icon ghost" onClick={onCerrar} aria-label="Cerrar Piche"><Icon n="cerrar" /></button>
+    </header>
 
-    {!nube ? <section className="card"><p>Piche necesita la nube: iniciá sesión con tu cuenta para usarlo.</p></section> : <>
-      <section className="card chat" aria-live="polite">
-        {chat.length === 0 && <div className="chat-vacio"><p><strong>¡Hola! Soy Piche.</strong> ¿En qué te doy una mano?</p>
+    {!nube ? <div className="piche-cuerpo"><p className="muted">Piche necesita la nube: iniciá sesión con tu cuenta para usarlo.</p></div> : <>
+      <div className="piche-cuerpo chat" aria-live="polite">
+        {chat.length === 0 && <div className="chat-vacio"><p><strong>¡Hola! Soy Piche.</strong> Preguntame sobre plagas, curaciones, riego, cosecha, mercados o cómo usar FincApp. También puedo mirar lo que cargaste en la app.</p>
           <div className="chips">{IDEAS.map((i) => <button key={i} className="chip" disabled={!online || busy || sinConsultas} onClick={() => void enviar(i)}>{i}</button>)}</div></div>}
         {chat.map((m, i) => <div key={i} className={`burbuja ${m.role === 'user' ? 'yo' : 'piche'}`}>{m.role === 'assistant' ? <Texto t={m.content} /> : <p>{m.content}</p>}</div>)}
         {busy && <div className="burbuja piche pensando" role="status"><span /><span /><span /><em>Piche está pensando…</em></div>}
         <div ref={fin} />
-      </section>
+      </div>
 
-      {err && <p className="err" role="alert">{err}</p>}
-      {sinConsultas ? <section className="card upsell"><h2>Llegaste al tope de este mes</h2>
-        {org.plan === 'pro' ? <p className="muted">Usaste las {uso!.tope} consultas del mes. El 1.º del mes que viene se renuevan.</p>
-          : <><p className="muted">El plan Gratis trae {PLAN_INFO.free.pichePorMes} consultas por mes. Con el plan Pro tenés {PLAN_INFO.pro.pichePorMes}.</p><a className="btn primary" href={href('plan')}>Ver plan Pro</a></>}</section>
-        : <form className="chat-input" onSubmit={submit}>
-          <textarea rows={2} value={txt} maxLength={4000} disabled={!online} placeholder={online ? 'Escribí tu consulta…' : 'Sin conexión: Piche necesita internet'} aria-label="Tu consulta"
-            onChange={(e) => setTxt(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void enviar(txt) } }} />
-          <button className={`btn primary ${busy ? 'busy' : ''}`} disabled={!online || busy || !txt.trim()} aria-label="Enviar"><Icon n="enviar" /></button>
-        </form>}
-      <p className="small muted">{quedan !== null && <>Te quedan <b>{quedan}</b> de {uso!.tope} consultas este mes. </>}Piche puede equivocarse. Con agroquímicos seguí siempre el marbete y la receta de tu ingeniero agrónomo.</p>
+      <footer className="piche-pie">
+        {err && <p className="err" role="alert">{err}</p>}
+        {sinConsultas ? <div className="upsell piche-tope"><strong>Llegaste al tope de este mes</strong>
+          {org.plan === 'pro' ? <p className="muted small">Usaste las {uso!.tope} consultas del mes. El 1.º del mes que viene se renuevan.</p>
+            : <><p className="muted small">El plan Gratis trae {PLAN_INFO.free.pichePorMes} consultas por mes. Con el plan Pro tenés {PLAN_INFO.pro.pichePorMes}.</p><a className="btn small primary" href={href('plan')} onClick={onCerrar}>Ver plan Pro</a></>}</div>
+          : <form className="chat-input" onSubmit={submit}>
+            <textarea ref={campo} rows={2} value={txt} maxLength={4000} disabled={!online} placeholder={online ? 'Escribí tu consulta…' : 'Sin conexión: Piche necesita internet'} aria-label="Tu consulta"
+              onChange={(e) => setTxt(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void enviar(txt) } }} />
+            <button className={`btn primary ${busy ? 'busy' : ''}`} disabled={!online || busy || !txt.trim()} aria-label="Enviar"><Icon n="enviar" /></button>
+          </form>}
+        <p className="small muted">{quedan !== null && <>Te quedan <b>{quedan}</b> de {uso!.tope} consultas este mes. </>}Piche puede equivocarse. Con agroquímicos seguí el marbete y la receta de tu ingeniero agrónomo.</p>
+      </footer>
     </>}
-  </div>
+  </>
 }
