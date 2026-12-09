@@ -1,5 +1,6 @@
 import { libreDe, type Row } from './carencia'
 import { addDays, todayISO } from './dates'
+import { RUT_DIAS_AVISO } from './finca'
 import type { Curacion, Finca, Producto, Tarea } from './types'
 
 /**
@@ -8,15 +9,16 @@ import type { Curacion, Finca, Producto, Tarea } from './types'
  * Se vuelve a calcular cada vez que se abre la app o cambian los datos, así una tarea marcada como hecha
  * o una cura nueva corrigen los avisos ya programados.
  */
-export type TipoAviso = 'helada' | 'carencia' | 'tareas' | 'version'
+export type TipoAviso = 'helada' | 'carencia' | 'tareas' | 'rut' | 'version'
 export const TIPOS_AVISO: { k: TipoAviso; t: string; s: string }[] = [
   { k: 'helada', t: 'Heladas', s: 'La noche anterior, si el pronóstico da mínima de 2 °C o menos.' },
   { k: 'carencia', t: 'Fin de carencia', s: 'A las 7, el día que una finca queda libre para cosechar.' },
   { k: 'tareas', t: 'Tareas', s: 'A las 8, las tareas del día y las que quedaron atrasadas.' },
+  { k: 'rut', t: 'Vencimiento del RUT', s: 'A las 9, un mes y una semana antes de que venza el RUT de una finca, y el día que vence.' },
   { k: 'version', t: 'Versión nueva', s: 'Cuando hay que bajar e instalar la app de nuevo.' },
 ]
 export type PrefAvisos = { on: boolean } & Record<TipoAviso, boolean>
-export const PREF_INICIAL: PrefAvisos = { on: false, helada: true, carencia: true, tareas: true, version: true }
+export const PREF_INICIAL: PrefAvisos = { on: false, helada: true, carencia: true, tareas: true, rut: true, version: true }
 
 /** Un aviso a mostrar en un momento dado. `clave` lo identifica entre corridas (para no repetirlo). */
 export interface AvisoCel { clave: string; tipo: TipoAviso; titulo: string; cuerpo: string; at: number; ir: string; fincaId?: string; tarde?: boolean }
@@ -31,7 +33,7 @@ export interface DatosAvisos {
   apk?: string | null
 }
 
-export const HORA = { helada: 20, carencia: 7, tareas: 8 }
+export const HORA = { helada: 20, carencia: 7, tareas: 8, rut: 9 }
 /** Hasta cuántos días adelante se programa (el celular vuelve a programar cada vez que se abre la app). */
 export const DIAS_ADELANTE = 30
 /** Avisos de helada: el pronóstico más allá de 3 días cambia mucho. */
@@ -86,6 +88,21 @@ export function planAvisos(d: DatosAvisos, pref: PrefAvisos, ahora = Date.now())
     if (vencidas.length) out.push({ clave: `vencidas:${manana}`, tipo: 'tareas', at: alas(manana, HORA.tareas), ir: 'tareas',
       titulo: vencidas.length === 1 ? `Tarea vencida: ${corto(vencidas[0].f.t)}` : `${pl(vencidas.length, 'tarea vencida', 'tareas vencidas')}`,
       cuerpo: vencidas.length === 1 ? 'Ya pasó la fecha. Si la hiciste, marcala en Tareas.' : vencidas.slice(0, 3).map((t) => corto(t.f.t, 40)).join(' · ') + (vencidas.length > 3 ? '…' : '') })
+  }
+
+  if (pref.rut) {
+    for (const f of d.fincas) {
+      const vto = f.f.rutVto; if (!vto || !/^\d{4}-\d{2}-\d{2}$/.test(vto)) continue
+      for (const dias of RUT_DIAS_AVISO) {
+        const dia = addDays(vto, -dias); if (dia < hoy || dia > addDays(hoy, DIAS_ADELANTE)) continue
+        out.push({ clave: `rut:${f.id}:${vto}:${dias}`, tipo: 'rut', at: alas(dia, HORA.rut), ir: 'fincas', fincaId: f.id,
+          titulo: dias === 0 ? `Hoy vence el RUT de ${f.f.n}` : `El RUT de ${f.f.n} vence en ${pl(dias, 'día', 'días')}`,
+          cuerpo: dias === 0 ? 'Si ya lo renovaste, cargá la fecha nueva en Fincas.' : 'Conviene empezar la renovación. Cuando la tengas, cargá la fecha nueva en Fincas.' })
+      }
+      // Ya vencido: se avisa una sola vez, aunque se haya cargado tarde.
+      if (vto < hoy) out.push({ clave: `rut:${f.id}:${vto}:vencido`, tipo: 'rut', at: alas(hoy, HORA.rut), ir: 'fincas', fincaId: f.id, tarde: true,
+        titulo: `Venció el RUT de ${f.f.n}`, cuerpo: 'Renovalo y cargá la fecha nueva en Fincas.' })
+    }
   }
 
   if (pref.version && d.apk) out.push({ clave: `version:${d.apk}`, tipo: 'version', at: ahora, ir: 'inicio', tarde: true,

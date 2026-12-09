@@ -21,7 +21,7 @@ export function Reportes({ go }: Nav) {
       const d = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' }), monte: [number, number, number] = [36, 84, 66]
       d.setFont('helvetica', 'bold'); d.setFontSize(16); d.setTextColor(...monte); d.text('Cuaderno de campo', 14, 16)
       d.setFont('helvetica', 'normal'); d.setFontSize(10); d.setTextColor(60)
-      d.text(`${org.name} · Temporada ${temp}${fincaId ? ` · ${fincas.find((f) => f.id === fincaId)?.f.n}` : ' · Todas las fincas'} · Generado el ${new Date().toLocaleDateString('es-AR')} con FincApp`, 14, 22)
+      d.text(`${org.name} · Temporada ${temp}${fincaId ? ` · ${fincas.find((f) => f.id === fincaId)?.f.n}${fincas.find((f) => f.id === fincaId)?.f.renspa ? ` · RENSPA ${fincas.find((f) => f.id === fincaId)?.f.renspa}` : ''}` : ' · Todas las fincas'} · Generado el ${new Date().toLocaleDateString('es-AR')} con FincApp`, 14, 22)
       let y = 30
       for (const t of tablas) {
         d.setFont('helvetica', 'bold'); d.setFontSize(12); d.setTextColor(...monte); d.text(`${t.titulo} (${t.filas.length})`, 14, y)

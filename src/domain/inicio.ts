@@ -1,3 +1,4 @@
+import { estadoRut, textoRut } from './finca'
 import { cuadrosEnCarencia, estadoFinca, libreDe, type Row } from './carencia'
 import { addDays, diffDays, fmtDate, temporada } from './dates'
 import { fmtHora, resumenEntregas, stockBines, turnosDelDia } from './operaciones'
@@ -39,6 +40,11 @@ export function avisosDeHoy(d: DatosInicio): Aviso[] {
     const falta = diffDays(hoy, L.fecha)
     if (falta === 0) out.push({ k: 'ok', icono: 'cosecha', ir: 'cosecha', fincaId: f.id, t: `${f.f.n} ya se puede cosechar`, s: `Hoy terminó la carencia de ${L.producto}` })
     else if (falta > 0 && falta <= 3) out.push({ k: 'info', icono: 'curacion', ir: 'cosecha', fincaId: f.id, t: `${f.f.n} queda libre ${falta === 1 ? 'mañana' : `en ${falta} días`}`, s: `Carencia de ${L.producto} hasta el ${fmtDate(L.fecha)}` })
+  }
+
+  for (const f of d.fincas) {
+    const r = estadoRut(f.f.rutVto, hoy); if (!r || r.estado === 'vigente') continue
+    out.push({ k: r.estado === 'vencido' ? 'warn' : 'info', icono: 'fincas', ir: 'fincas', fincaId: f.id, t: `${textoRut(r)} · ${f.f.n}`, s: r.estado === 'vencido' ? 'Renovalo y cargá la fecha nueva en Fincas' : `Vence el ${fmtDate(f.f.rutVto!)}` })
   }
 
   const stock = stockBines(d.cosechas, d.entregas)
