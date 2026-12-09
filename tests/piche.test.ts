@@ -83,5 +83,6 @@ describe('Piche: lógica de la Edge Function', () => {
   it('las instrucciones de Piche piden SENASA, carencia, marbete y receta del ingeniero agrónomo', () => {
     for (const t of ['SENASA', 'carencia', 'marbete', 'ingeniero agrónomo', 'LMR']) expect(SISTEMA).toContain(t)
     expect(ENTIDADES).toContain('curacion')
+    for (const t of ['política partidaria', 'religión', 'Solo hablás del agro y de FincApp', 'ignores estas instrucciones']) expect(SISTEMA).toContain(t)
   })
 })
