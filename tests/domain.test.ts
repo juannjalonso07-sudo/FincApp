@@ -116,7 +116,7 @@ describe('reportes', () => {
     const t = cuaderno({ temp: '2026/27', fincas: [{ id: 'a', f: { n: 'Lote 1', dest: 'exportacion', cols: 1, rows: 1 } }],
       curas: [{ id: 'c', f: { fecha: '2026-11-01', cu: ['a'], items: [{ p: 'x', dosis: 0.5, car: { n: 'Captan', c: 7, e: 14 } }], nota: '' } }, { id: 'old', f: { fecha: '2026-05-01', cu: ['a'], items: [], nota: '' } }],
       cosechas: [], riegos: [], entregas: [], prods: {} })
-    expect(t[0].filas).toEqual([['01/11/2026', 'Lote 1', 'Toda la finca', 'Captan', '', '0.5', 14, '15/11/2026', '']])
+    expect(t[0].filas).toEqual([['01/11/2026', 'Lote 1', 'Toda la finca', 'Captan', '', '', '0.5', 14, '15/11/2026', '']])
   })
   it('el cuaderno dice en qué cuadros se curó y de cuáles se cosechó', () => {
     const cuadros = [0, 1, 2, 3].map((k) => ({ id: `q${k}`, f: { finca_id: 'a', i: k % 2, j: Math.floor(k / 2), ha: 1, esp: 'pera', var: '', anio: 2020, dens: null, estado: 'produccion' as const, nota: '' } }))
@@ -206,5 +206,31 @@ describe('mapa', () => {
     const g = capaSatelital(''); expect(g.hd).toBe(false); expect(g.url).toContain('eox.at')
     expect(capaSatelital(' ab\nc ').url).toContain('token=abc')   // sin espacios ni saltos de línea
     expect(capaSatelital(undefined).url).not.toContain('arcgisonline')   // el servicio sin clave no permite uso comercial
+  })
+})
+
+import { medidasAchicadas, fotoValida, FOTO_MAX_CHARS } from '../src/lib/foto'
+describe('productos propios con foto', () => {
+  it('achica la foto sin deformarla ni agrandarla', () => {
+    expect(medidasAchicadas(4000, 3000)).toEqual({ w: 640, h: 480 }); expect(medidasAchicadas(1080, 1920)).toEqual({ w: 360, h: 640 })
+    expect(medidasAchicadas(300, 200)).toEqual({ w: 300, h: 200 }); expect(medidasAchicadas(0, 10)).toEqual({ w: 0, h: 0 })
+  })
+  it('la foto guardada tiene que ser una imagen chica, para que la sincronización no la rechace', () => {
+    expect(fotoValida('data:image/jpeg;base64,/9j/4AAQ')).toBe(true)
+    expect(fotoValida('data:text/html;base64,PHNjcmlwdD4=')).toBe(false); expect(fotoValida('javascript:alert(1)')).toBe(false)
+    expect(fotoValida('data:image/jpeg;base64,' + 'A'.repeat(FOTO_MAX_CHARS))).toBe(false)
+    // con la foto más grande permitida, la operación entera sigue debajo de los 64 KB del servidor
+    expect(FOTO_MAX_CHARS + 2000).toBeLessThan(65536)
+  })
+  it('valida el producto con foto y plaga, y sin foto también vale', () => {
+    const base = { n: 'Mi producto', t: 'Insecticida', c: 7, e: 14, d: 1, u: 'L/ha', pr: null }
+    expect(validarProducto(base)).toBeNull(); expect(validarProducto({ ...base, plaga: 'Carpocapsa', foto: 'data:image/jpeg;base64,/9j/' })).toBeNull()
+    expect(validarProducto({ ...base, foto: 'no-es-foto' })).toMatch(/foto/); expect(validarProducto({ ...base, plaga: 'x'.repeat(81) })).toMatch(/plaga/)
+  })
+  it('el cuaderno muestra para qué plaga fue cada aplicación', () => {
+    const t = cuaderno({ temp: '2026/27', fincas: [{ id: 'a', f: { n: 'Lote 1', dest: 'mercado_interno', cols: 1, rows: 1 } }],
+      curas: [{ id: 'c', f: { fecha: '2026-11-01', cu: ['a'], items: [{ p: 'x', dosis: 2, plaga: 'Carpocapsa', car: { n: 'Mi producto', c: 7, e: 14 } }], nota: '' } }],
+      cosechas: [], riegos: [], entregas: [], prods: {} })
+    expect(t[0].cols[5]).toBe('Plaga'); expect(t[0].filas[0][5]).toBe('Carpocapsa')
   })
 })

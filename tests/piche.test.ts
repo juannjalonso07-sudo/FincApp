@@ -75,6 +75,11 @@ describe('Piche: lógica de la Edge Function', () => {
     expect(JSON.parse(r)).toEqual([{ id: '2', n: 'Finca La Esperanza', ha: 12 }])
   })
 
+  it('no le manda a la IA la foto de los productos', () => {
+    const r = resumirRegistros([{ id: '3', fields: { n: 'Mi producto', plaga: 'Carpocapsa', foto: 'data:image/jpeg;base64,' + 'A'.repeat(40_000) }, deleted: false }])
+    expect(JSON.parse(r)).toEqual([{ id: '3', n: 'Mi producto', plaga: 'Carpocapsa' }])
+  })
+
   it('las instrucciones de Piche piden SENASA, carencia, marbete y receta del ingeniero agrónomo', () => {
     for (const t of ['SENASA', 'carencia', 'marbete', 'ingeniero agrónomo', 'LMR']) expect(SISTEMA).toContain(t)
     expect(ENTIDADES).toContain('curacion')

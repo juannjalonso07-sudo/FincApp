@@ -69,7 +69,7 @@ export function resumirRegistros(rows: { id: string; fields: Record<string, unkn
   let largo = 2
   for (const r of rows) {
     if (r.deleted) continue
-    const { geo: _contorno, ...campos } = r.fields   // el contorno del mapa son cientos de números que no aportan
+    const { geo: _contorno, foto: _foto, ...campos } = r.fields   // el contorno del mapa son cientos de números y la foto de un producto miles de letras: no aportan
     const item = { id: r.id, ...campos }
     const s = JSON.stringify(item).length + 1
     if (largo + s > 30_000) break

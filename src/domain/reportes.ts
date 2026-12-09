@@ -17,10 +17,10 @@ export function cuaderno(o: { temp: string; fincaId?: string; fincas: Row<Finca>
     return qs.length ? qs.map((c) => c.nom?.trim() || String(nroCuadro(c, cols))).join(', ') : 'Cuadros ya quitados'
   }
   const enT = (d: string) => temporada(d) === o.temp, deF = (id: string) => !o.fincaId || id === o.fincaId, ord = <T extends { f: { fecha: string } }>(a: T, b: T) => (a.f.fecha < b.f.fecha ? -1 : 1)
-  const curas: Tabla = { titulo: 'Aplicaciones fitosanitarias', cols: ['Fecha', 'Finca', 'Cuadros', 'Producto', 'Principio activo', 'Dosis', 'Carencia (días)', 'Libre desde', 'Nota'], filas: [] }
+  const curas: Tabla = { titulo: 'Aplicaciones fitosanitarias', cols: ['Fecha', 'Finca', 'Cuadros', 'Producto', 'Principio activo', 'Plaga', 'Dosis', 'Carencia (días)', 'Libre desde', 'Nota'], filas: [] }
   for (const c of o.curas.filter((c) => enT(c.f.fecha)).sort(ord)) for (const cu of c.f.cu.filter(deF)) for (const it of c.f.items) {
     const p = o.prods[it.p], car = it.car ?? p; const d = car ? diasCarencia(car, dest(cu)) : 0
-    curas.filas.push([dmy(c.f.fecha), fn(cu), qs(cu, cuadrosDeCura(c.f, cu)), car?.n ?? p?.n ?? '—', p?.t ?? '', `${it.dosis} ${p?.u ?? ''}`.trim(), d, dmy(addDays(c.f.fecha, d)), c.f.nota ?? ''])
+    curas.filas.push([dmy(c.f.fecha), fn(cu), qs(cu, cuadrosDeCura(c.f, cu)), car?.n ?? p?.n ?? '—', p?.t ?? '', it.plaga ?? '', `${it.dosis} ${p?.u ?? ''}`.trim(), d, dmy(addDays(c.f.fecha, d)), c.f.nota ?? ''])
   }
   const cos: Tabla = { titulo: 'Cosechas', cols: ['Fecha', 'Finca', 'Cuadros', 'Destino', 'Bines', 'Kg', 'Cosecha en carencia'], filas: o.cosechas.filter((c) => enT(c.f.fecha) && deF(c.f.cu)).sort(ord).map((c) => [dmy(c.f.fecha), fn(c.f.cu), qs(c.f.cu, c.f.cuadros), DEST[c.f.dest], c.f.n, Math.round(c.f.n * c.f.kgBin), c.f.carencia ? `Sí: ${c.f.carencia.motivo}` : 'No']) }
   const rie: Tabla = { titulo: 'Riegos', cols: ['Fecha', 'Finca', 'Horas', 'm³', 'mm'], filas: o.riegos.filter((r) => enT(r.f.fecha) && deF(r.f.cu)).sort(ord).map((r) => [dmy(r.f.fecha), fn(r.f.cu), r.f.horas, r.f.m3, r.f.mm]) }
