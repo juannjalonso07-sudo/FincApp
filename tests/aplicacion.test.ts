@@ -57,3 +57,16 @@ describe('datos de la aplicación para el cuaderno de campo (SENASA / GlobalG.A.
     expect(vieja.filas[0][vieja.cols.indexOf('Aplicador')]).toBe(''); expect(vieja.filas[0][vieja.cols.indexOf('Caldo total (L)')]).toBe('')
   })
 })
+
+import { camposAplicacionCorreccion } from '../src/domain/aplicacion'
+describe('corregir los datos de la aplicación', () => {
+  it('lo que se borró se manda vacío para que el patch lo saque', () => {
+    const f = { ...formDeCura({ apl: 'Juan Pérez', caldo: 1500, clima: { viento: 8 } }), caldo: '', viento: '' }
+    expect(camposAplicacionCorreccion(f)).toEqual({ hora: '', apl: 'Juan Pérez', resp: '', receta: '', maq: '', caldo: null, clima: {} })
+  })
+  it('un caldo borrado (null) se toma como faltante y no se copia a la próxima cura', () => {
+    expect(faltanDatos({ caldo: null })).toContain('el caldo por hectárea')
+    expect(formDeCura({ caldo: null }).caldo).toBe('')
+    expect(sugerenciaDeUltima([{ id: 'b', f: { fecha: '2026-12-02', cu: [], items: [], nota: '', caldo: null } }, { id: 'a', f: { fecha: '2026-12-01', cu: [], items: [], nota: '', caldo: 900 } }]).caldo).toBe('900')
+  })
+})

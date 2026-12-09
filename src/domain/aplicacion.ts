@@ -46,9 +46,14 @@ export function camposAplicacion(f: FormAplicacion): Pick<Curacion, 'hora' | 'ap
   }
 }
 
+/** Lo que se guarda al corregir una cura: además de lo cargado, vacía lo que se borró (un patch no puede sacar un campo). */
+export function camposAplicacionCorreccion(f: FormAplicacion): Required<Pick<Curacion, 'hora' | 'apl' | 'resp' | 'receta' | 'maq' | 'caldo' | 'clima'>> {
+  return { hora: '', apl: '', resp: '', receta: '', maq: '', caldo: null, clima: {}, ...camposAplicacion(f) }
+}
+
 /** Al revés: carga una cura guardada en el formulario (para editarla). */
 export function formDeCura(c: Partial<Curacion>): FormAplicacion {
-  const s = (n: number | undefined) => (n === undefined ? '' : String(n).replace('.', ','))
+  const s = (n: number | null | undefined) => (n == null ? '' : String(n).replace('.', ','))
   return { hora: c.hora ?? '', apl: c.apl ?? '', resp: c.resp ?? '', receta: c.receta ?? '', maq: c.maq ?? '', caldo: s(c.caldo), viento: s(c.clima?.viento), dir: c.clima?.dir ?? '', temp: s(c.clima?.temp), hum: s(c.clima?.hum), cielo: c.clima?.cielo ?? '' }
 }
 
@@ -56,8 +61,8 @@ export function formDeCura(c: Partial<Curacion>): FormAplicacion {
 export function sugerenciaDeUltima(curas: Row<Curacion>[]): FormAplicacion {
   const orden = [...curas].sort((a, b) => (a.f.fecha < b.f.fecha ? 1 : a.f.fecha > b.f.fecha ? -1 : a.id < b.id ? 1 : -1))
   const de = <K extends 'apl' | 'resp' | 'maq'>(k: K) => orden.find((c) => c.f[k])?.f[k] ?? ''
-  const caldo = orden.find((c) => c.f.caldo !== undefined)?.f.caldo
-  return { ...FORM_VACIO, apl: de('apl'), resp: de('resp'), maq: de('maq'), caldo: caldo === undefined ? '' : String(caldo).replace('.', ',') }
+  const caldo = orden.find((c) => c.f.caldo != null)?.f.caldo
+  return { ...FORM_VACIO, apl: de('apl'), resp: de('resp'), maq: de('maq'), caldo: caldo == null ? '' : String(caldo).replace('.', ',') }
 }
 
 /** Lo que falta para que la aplicación quede completa en el cuaderno de campo (se avisa, no se exige). */
@@ -65,7 +70,7 @@ export function faltanDatos(c: Partial<Curacion>): string[] {
   const f: string[] = []
   if (!c.apl) f.push('quién aplicó')
   if (!c.maq) f.push('la máquina')
-  if (c.caldo === undefined) f.push('el caldo por hectárea')
+  if (c.caldo == null) f.push('el caldo por hectárea')
   if (!c.clima || (c.clima.viento === undefined && !c.clima.cielo && c.clima.temp === undefined)) f.push('el clima')
   return f
 }

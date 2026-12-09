@@ -1,5 +1,5 @@
 import { addDays, diffDays } from './dates'
-import type { Curacion, Dest, Producto } from './types'
+import type { Curacion, Dest, ItemCura, Producto } from './types'
 import { fotoValida } from '../lib/foto'
 
 export interface Row<T> { id: string; f: T }
@@ -56,6 +56,23 @@ export function chequeoCosecha(fincaId: string, dest: Dest, fecha: string, curas
 /** Cuántos cuadros de la finca siguen en carencia hoy. Sirve para decir "3 de 8 cuadros en carencia" en vez de bloquear la finca entera. */
 export function cuadrosEnCarencia(fincaId: string, dest: Dest, cuadroIds: string[], curas: Row<Curacion>[], prods: Record<string, Producto>, hoy: string): string[] {
   return cuadroIds.filter((q) => { const L = libreDe(fincaId, dest, curas, prods, undefined, [q]); return !!L && L.fecha > hoy })
+}
+
+/** Ítem de cura tal como se edita en pantalla: la dosis es texto (puede venir con coma). */
+export interface ItemEnEdicion { p: string; dosis: string; plaga: string; car?: ItemCura['car'] }
+
+/** Arma los ítems a guardar. Un ítem que ya estaba en la cura conserva su copia de carencia (`car`, la de la etiqueta al aplicar);
+ *  uno nuevo, o uno al que se le cambió el producto, la toma del producto como está ahora. */
+export function itemsDeCura(items: ItemEnEdicion[], prods: Record<string, Producto>): ItemCura[] {
+  return items.map((i) => {
+    const p = prods[i.p], car = i.car ?? (p ? { n: p.n, c: p.c, e: p.e } : undefined)
+    return { p: i.p, dosis: Number(i.dosis.replace(',', '.')), ...(i.plaga.trim() ? { plaga: i.plaga.trim() } : {}), ...(car ? { car } : {}) }
+  })
+}
+
+/** Curas para simular la carencia con una cura nueva o corregida. Si se corrige una (`editId`), se saca su versión vieja para que no cuente dos veces. */
+export function curasConSimulada(curas: Row<Curacion>[], sim: Curacion, editId?: string | null): Row<Curacion>[] {
+  return [...curas.filter((c) => c.id !== editId), { id: editId ?? 'simulada', f: sim }]
 }
 
 export { nroCuadro } from './cuadros'
