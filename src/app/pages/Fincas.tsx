@@ -3,7 +3,7 @@ import { useAuth } from '../AuthProvider'
 import { useData } from '../DataProvider'
 import { useConfirm } from '../../ui/Dialog'
 import { useCuadros, useFincas, useRows, type Nav } from '../hooks'
-import { ESP, VARS } from '../../domain/catalog'
+import { ESP, VARS, condDe, piesDe, plantasHa } from '../../domain/catalog'
 import { DEST, type Dest, type Cuadro } from '../../domain/types'
 import { PLAN_INFO, can, fincasLeft } from '../../plans/plans'
 import { uuidv7 } from '../../lib/ids'
@@ -38,7 +38,7 @@ export function Fincas(_: Nav) {
     setNf({ ...nf, n: '' }); setSel(id)
   }
   const paint = async (c: { id: string; f: Cuadro }) => {
-    if (brush) await store.patch('cuadro', c.id, { esp: brush, estado: c.f.estado === 'vacio' ? 'joven' : c.f.estado, var: c.f.esp === brush ? c.f.var : '' })
+    if (brush) await store.patch('cuadro', c.id, { esp: brush, estado: c.f.estado === 'vacio' ? 'joven' : c.f.estado, ...(c.f.esp === brush ? {} : { var: '', pie: '' }) })
     else setQ(c.id === q ? null : c.id)
   }
   async function moverCuadro(id: string, di: number, dj: number) {
@@ -54,7 +54,7 @@ export function Fincas(_: Nav) {
   }
   const ha = mine.reduce((s, c) => s + (Number(c.f.ha) || 0), 0)
 
-  return <div className="page wide"><h1>Fincas y cuadros</h1><p className="muted">Armá tu finca como una grilla: cada cuadro tiene su cultivo, variedad y año de plantación.</p>
+  return <div className="page wide"><h1>Fincas y cuadros</h1><p className="muted">Armá tu finca como una grilla: cada cuadro tiene su cultivo, variedad, pie, conducción y año de plantación.</p>
     <div className="list">{fincas.length === 0 && <Empty>Todavía no cargaste ninguna finca.</Empty>}
       {fincas.map((f) => <div key={f.id} className={`row clickable ${sel === f.id ? 'on' : ''}`} onClick={() => { setSel(f.id); setQ(null) }}><strong>{f.f.n}</strong><span className="muted">{DEST[f.f.dest]}</span>
         {owner && <button className="link bad" onClick={async (e) => { e.stopPropagation(); if (await ask({ title: `¿Quitar la finca “${f.f.n}”?`, body: 'Se quitan también sus cuadros. Las curas, riegos y cosechas cargadas quedan en el historial.', ok: 'Quitar finca', danger: true })) { void store.remove('finca', f.id); cuadros.filter((c) => c.f.finca_id === f.id).forEach((c) => void store.remove('cuadro', c.id)); setSel(null) } }}>Quitar</button>}</div>)}</div>
@@ -81,7 +81,7 @@ export function Fincas(_: Nav) {
 }
 
 function CuadroEditor({ c, cols, owner, lib, onClose, onMove, onRemove }: { c: { id: string; f: Cuadro }; cols: number; owner: boolean; lib: string[]; onClose(): void; onMove(di: number, dj: number): void; onRemove(): void }) {
-  const { store } = useData(), [s, setS] = useState(''), [web, setWeb] = useState<string[] | null>(null), [msg, setMsg] = useState<string | null>(null), [busy, setBusy] = useState(false), [open, setOpen] = useState(false)
+  const { store } = useData(), [s, setS] = useState(''), [web, setWeb] = useState<string[] | null>(null), [msg, setMsg] = useState<string | null>(null), [busy, setBusy] = useState(false), [open, setOpen] = useState(!c.f.var)
   const set = (p: Partial<Cuadro>) => store.patch('cuadro', c.id, p as Record<string, unknown>)
   const all = [...new Set([...(VARS[c.f.esp] ?? []), ...lib])], hit = all.filter((n) => !s || norm(n).includes(norm(s))), exact = all.some((n) => norm(n) === norm(s))
   const pick = async (n: string, save: boolean) => { if (save && !all.includes(n)) await store.patch('variedad', uuidv7(), { esp: c.f.esp, n }); await set({ var: n }); setOpen(false); setWeb(null) }
@@ -93,13 +93,14 @@ function CuadroEditor({ c, cols, owner, lib, onClose, onMove, onRemove }: { c: {
   }
   return <div className="editor"><div className="between"><h3>Editar {etiquetaCuadro(c.f, cols).toLowerCase().startsWith('cuadro') ? etiquetaCuadro(c.f, cols).toLowerCase() : `“${etiquetaCuadro(c.f, cols)}”`}</h3><button className="link" onClick={onClose}>Cerrar</button></div>
     {owner && <Field label="Nombre del cuadro (opcional)"><input key={`n${c.f.nom ?? ''}`} defaultValue={c.f.nom ?? ''} maxLength={40} placeholder="Ej.: Lote del fondo" onBlur={(e) => { const v = e.target.value.trim().replace(/\s+/g, ' '); if (v !== (c.f.nom ?? '')) void set({ nom: v }) }} /></Field>}
-    <div className="two"><Field label="Cultivo"><select disabled={!owner} value={c.f.esp} onChange={(e) => void set({ esp: e.target.value, var: '' })}>{Object.keys(ESP).map((k) => <option key={k} value={k}>{ESP[k].n}</option>)}</select></Field>
+    <div className="two"><Field label="Cultivo"><select disabled={!owner} value={c.f.esp} onChange={(e) => { void set({ esp: e.target.value, var: '', pie: '' }); setOpen(true) }}>{Object.keys(ESP).map((k) => <option key={k} value={k}>{ESP[k].n}</option>)}</select></Field>
       <Field label="Estado"><select value={c.f.estado} onChange={(e) => void set({ estado: e.target.value as Cuadro['estado'] })}><option value="vacio">Vacío</option><option value="joven">Joven</option><option value="produccion">En producción</option></select></Field></div>
-    <Field label="Variedad"><div className="inline"><input key={`v${c.f.var}`} defaultValue={c.f.var} onBlur={(e) => { const v = e.target.value.trim(); if (v !== c.f.var) void set({ var: v }) }} placeholder="Ej.: Elegant Lady" /><button type="button" className="btn small" onClick={() => setOpen(!open)}>{open ? 'Cerrar biblioteca' : 'Elegir de la biblioteca'}</button></div></Field>
+    <Field label="Variedad"><div className="inline"><input key={`v${c.f.var}`} list={`vars-${c.id}`} defaultValue={c.f.var} maxLength={60} onBlur={(e) => { const v = e.target.value.trim(); if (v !== c.f.var) void set({ var: v }) }} placeholder={`Ej.: ${(VARS[c.f.esp] ?? [])[0] ?? 'escribí la variedad'}`} /><datalist id={`vars-${c.id}`}>{all.map((n) => <option key={n} value={n} />)}</datalist><button type="button" className="btn small" onClick={() => setOpen(!open)}>{open ? 'Ocultar variedades' : `Ver variedades de ${ESP[c.f.esp]?.n.toLowerCase() ?? 'este cultivo'}`}</button></div></Field>
     {open && <div className="vpick"><label className="field"><span>Buscar variedad de {ESP[c.f.esp]?.n.toLowerCase()}</span><input value={s} onChange={(e) => { setS(e.target.value); setMsg(null); setWeb(null) }} autoComplete="off" placeholder="Escribí parte del nombre" /></label>
       <div className="chips">{hit.map((n) => <button key={n} className="chip" onClick={() => void pick(n, false)}>{n}</button>)}</div>{!hit.length && <p className="muted small">No hay “{s}” en la biblioteca.</p>}
       <div className="quick">{s.trim() && !exact && <button className="btn small primary" onClick={() => void pick(s.trim(), true)}>+ Agregar “{s.trim()}” a mi biblioteca</button>}<button className="btn small" disabled={busy} onClick={() => void buscar()}>{busy ? 'Buscando…' : 'Buscar en internet'}</button></div>
       {msg && <p className="err" role="alert">{msg}</p>}{web && <><div className="chips">{web.map((n) => <button key={n} className="chip" onClick={() => void pick(n, true)}>+ {n}</button>)}</div><p className="muted small">Resultados de Wikipedia. Al tocar uno se guarda en tu biblioteca y queda disponible sin conexión.</p></>}</div>}
+    <ComoPlantado c={c} owner={owner} set={set} />
     <div className="two"><Field label="Año de plantación"><input disabled={!owner} inputMode="numeric" key={`a${c.f.anio}`} defaultValue={c.f.anio} onBlur={(e) => { const n = Number(e.target.value); if (Number.isInteger(n) && n > 1950 && n <= YEAR + 1) void set({ anio: n }); else e.target.value = String(c.f.anio) }} /></Field>
       <Field label="Hectáreas del cuadro"><input disabled={!owner} inputMode="decimal" key={`h${c.f.ha}`} defaultValue={c.f.ha} onBlur={(e) => { const n = Number(e.target.value.replace(',', '.')); if (n > 0 && n < 10000) void set({ ha: n }); else e.target.value = String(c.f.ha) }} /></Field></div>
     {owner ? <div className="between wrap"><div className="quick" role="group" aria-label="Mover el cuadro"><span className="muted small">Mover:</span>
@@ -108,7 +109,38 @@ function CuadroEditor({ c, cols, owner, lib, onClose, onMove, onRemove }: { c: {
         <button type="button" className="btn small" aria-label="Mover abajo" onClick={() => onMove(0, 1)}>↓</button>
         <button type="button" className="btn small" aria-label="Mover a la derecha" disabled={c.f.i >= cols - 1} onClick={() => onMove(1, 0)}>→</button></div>
       <button type="button" className="link bad" onClick={onRemove}>Quitar cuadro</button></div>
-      : <p className="muted small">El cultivo, las hectáreas y la ubicación del cuadro los cambia el Dueño.</p>}</div>
+      : <p className="muted small">El cultivo, las hectáreas, cómo está plantado y la ubicación del cuadro los cambia el Dueño.</p>}</div>
+}
+
+/** Texto libre con sugerencias: se puede tocar una opción o escribir otra. Guarda al salir del campo. */
+function Sugerido({ id, label, value, opciones, placeholder, disabled, onSave }: { id: string; label: string; value: string; opciones: string[]; placeholder: string; disabled: boolean; onSave(v: string): void }) {
+  const [todas, setTodas] = useState(false), MAX = 8, vis = todas ? opciones : opciones.slice(0, MAX)
+  return <Field label={label}><input key={`${id}${value}`} list={id} disabled={disabled} defaultValue={value} maxLength={60} placeholder={placeholder}
+      onBlur={(e) => { const v = e.target.value.trim().replace(/\s+/g, ' '); if (v !== value) onSave(v) }} />
+    <datalist id={id}>{opciones.map((o) => <option key={o} value={o} />)}</datalist>
+    {!disabled && <div className="chips">{vis.map((o) => <button type="button" key={o} className={`chip ${o === value ? 'on' : ''}`} aria-pressed={o === value} onClick={() => onSave(o === value ? '' : o)}>{o}</button>)}
+      {opciones.length > MAX && <button type="button" className="chip" onClick={() => setTodas(!todas)}>{todas ? 'Ver menos' : `Ver todos (${opciones.length})`}</button>}</div>}</Field>
+}
+
+/** Cómo está plantado el cuadro: conducción, pie, marco de plantación y vivero. Lo edita el Dueño. */
+function ComoPlantado({ c, owner, set }: { c: { id: string; f: Cuadro }; owner: boolean; set(p: Partial<Cuadro>): unknown }) {
+  const num = (t: string) => { const n = Number(t.replace(',', '.')); return t.trim() === '' ? null : n > 0 && n < 100 ? n : undefined }
+  const guardarMarco = (k: 'dh' | 'dp', input: HTMLInputElement) => {
+    const n = num(input.value); if (n === undefined) { input.value = c.f[k] != null ? String(c.f[k]) : ''; return }
+    if (n === (c.f[k] ?? null)) return
+    const dh = k === 'dh' ? n : c.f.dh, dp = k === 'dp' ? n : c.f.dp
+    void set({ [k]: n, dens: plantasHa(dh, dp) })
+  }
+  const dens = plantasHa(c.f.dh, c.f.dp), coma = (n: number | null | undefined) => String(n ?? '').replace('.', ',')
+  return <fieldset className="plantado"><legend>Cómo está plantado</legend>
+    <Sugerido id={`cond-${c.id}`} label="Sistema de conducción" value={c.f.cond ?? ''} opciones={condDe(c.f.esp)} placeholder="Ej.: espaldero, vaso, parral" disabled={!owner} onSave={(v) => void set({ cond: v })} />
+    <Sugerido id={`pie-${c.id}`} label="Pie (portainjerto)" value={c.f.pie ?? ''} opciones={piesDe(c.f.esp)} placeholder="Ej.: franco, GF 677" disabled={!owner} onSave={(v) => void set({ pie: v })} />
+    <div className="two"><Field label="Distancia entre hileras (m)"><input disabled={!owner} inputMode="decimal" key={`dh${c.f.dh ?? ''}`} defaultValue={coma(c.f.dh)} placeholder="Ej.: 4" onBlur={(e) => guardarMarco('dh', e.target)} /></Field>
+      <Field label="Distancia entre plantas (m)"><input disabled={!owner} inputMode="decimal" key={`dp${c.f.dp ?? ''}`} defaultValue={coma(c.f.dp)} placeholder="Ej.: 2" onBlur={(e) => guardarMarco('dp', e.target)} /></Field></div>
+    {dens && <p className="muted small">Marco {coma(c.f.dh)} × {coma(c.f.dp)} m: unas {dens.toLocaleString('es-AR')} plantas por hectárea{c.f.ha && c.f.ha !== 1 ? `, ${Math.round(dens * c.f.ha).toLocaleString('es-AR')} en el cuadro` : ''}.</p>}
+    <Field label="Vivero donde se compraron las plantas"><input disabled={!owner} key={`viv${c.f.viv ?? ''}`} defaultValue={c.f.viv ?? ''} maxLength={80} placeholder="Ej.: el nombre del vivero"
+      onBlur={(e) => { const v = e.target.value.trim().replace(/\s+/g, ' '); if (v !== (c.f.viv ?? '')) void set({ viv: v }) }} /></Field>
+  </fieldset>
 }
 
 /** Agregar muchos cuadros de una ("Añadir 15 cuadros de ciruela") y cambiar cuántos entran por fila. Solo el Dueño. */
