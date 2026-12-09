@@ -2,12 +2,15 @@ import { estadoRut, textoRut } from './finca'
 import { cuadrosEnCarencia, estadoFinca, libreDe, type Row } from './carencia'
 import { addDays, diffDays, fmtDate, temporada } from './dates'
 import { fmtHora, resumenEntregas, stockBines, turnosDelDia } from './operaciones'
-import type { Cosecha, Cuadro, Curacion, Entrega, Finca, Producto, Riego, Tarea, Turno } from './types'
+import type { Cosecha, Cuadro, Curacion, Entrega, Finca, Monitoreo, Producto, Riego, Tarea, Trampa, Turno } from './types'
+import { avisosTrampas } from './monitoreo'
 
 /** Todo lo que la pantalla de Inicio necesita, ya leído de la base local. */
 export interface DatosInicio {
   hoy: string; fincas: Row<Finca>[]; cuadros: Row<Cuadro>[]; curas: Row<Curacion>[]; prods: Record<string, Producto>
   cosechas: Row<Cosecha>[]; riegos: Row<Riego>[]; tareas: Row<Tarea>[]; turnos: Row<Turno>[]; entregas: Row<Entrega>[]
+  /** Monitoreo de plagas (opcional: las pantallas viejas no lo pasan). */
+  trampas?: Row<Trampa>[]; monitoreos?: Row<Monitoreo>[]
 }
 export type Nivel = 'bad' | 'warn' | 'ok' | 'info'
 /** Un aviso de "Para hoy": qué pasa, un detalle corto y a qué pantalla lleva. */
@@ -46,6 +49,8 @@ export function avisosDeHoy(d: DatosInicio): Aviso[] {
     const r = estadoRut(f.f.rutVto, hoy); if (!r || r.estado === 'vigente') continue
     out.push({ k: r.estado === 'vencido' ? 'warn' : 'info', icono: 'fincas', ir: 'fincas', fincaId: f.id, t: `${textoRut(r)} · ${f.f.n}`, s: r.estado === 'vencido' ? 'Renovalo y cargá la fecha nueva en Fincas' : `Vence el ${fmtDate(f.f.rutVto!)}` })
   }
+
+  if (d.trampas?.length) for (const a of avisosTrampas(d.trampas, d.monitoreos ?? [], hoy, (id) => nombreDe(d, id))) out.push({ k: a.k, icono: 'monitoreo', ir: 'monitoreo', fincaId: a.fincaId, t: a.t, s: a.s })
 
   const stock = stockBines(d.cosechas, d.entregas)
   for (const [cu, n] of Object.entries(stock)) if (n > 0) out.push({ k: 'info', icono: 'entregas', ir: 'entregas', fincaId: cu, t: `${pl(n, 'bin', 'bines')} de ${nombreDe(d, cu)} sin entregar`, s: 'Cosechados pero todavía sin remito' })

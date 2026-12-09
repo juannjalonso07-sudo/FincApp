@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useAuth } from '../AuthProvider'
-import { useCosechas, useCuadros, useCuras, useEntregas, useFincas, useProductos, useRiegos, useTareas, useTurnos, topEsp, type Nav } from '../hooks'
+import { useCosechas, useCuadros, useCuras, useEntregas, useFincas, useProductos, useRiegos, useTareas, useTurnos, useMonitoreos, useTrampas, topEsp, type Nav } from '../hooks'
 import { avisosDeHoy, estadoFincas, resumenTemporada, ultimosMovimientos, type Aviso, type DatosInicio } from '../../domain/inicio'
 import { fmtDate, todayISO } from '../../domain/dates'
 import { Icon } from '../../ui/icons'
@@ -22,11 +22,11 @@ const hace = (fecha: string, hoy: string) => (fecha === hoy ? 'Hoy' : fmtDate(fe
  */
 export function Inicio({ go }: Nav) {
   const { org, user } = useAuth()
-  const fincas = useFincas(), cuadros = useCuadros(), curas = useCuras(), cosechas = useCosechas(), riegos = useRiegos(), tareas = useTareas(), turnos = useTurnos(), entregas = useEntregas(), { map } = useProductos()
+  const fincas = useFincas(), cuadros = useCuadros(), curas = useCuras(), cosechas = useCosechas(), riegos = useRiegos(), tareas = useTareas(), turnos = useTurnos(), entregas = useEntregas(), { map } = useProductos(), { rows: trampas } = useTrampas(), monitoreos = useMonitoreos()
   const ej = useEjemplo()
   const [sel, setSel] = useState<string | null>(null), [clima, setClima] = useState<Alerta[]>([])
   const hoy = todayISO(), ahora = new Date()
-  const d: DatosInicio = useMemo(() => ({ hoy, fincas, cuadros, curas, prods: map, cosechas, riegos, tareas, turnos, entregas }), [hoy, fincas, cuadros, curas, map, cosechas, riegos, tareas, turnos, entregas])
+  const d: DatosInicio = useMemo(() => ({ hoy, fincas, cuadros, curas, prods: map, cosechas, riegos, tareas, turnos, entregas, trampas, monitoreos }), [hoy, fincas, cuadros, curas, map, cosechas, riegos, tareas, turnos, entregas, trampas, monitoreos])
   const avisos = useMemo(() => avisosDeHoy(d), [d]), filas = useMemo(() => estadoFincas(d), [d]), temp = useMemo(() => resumenTemporada(d), [d]), movs = useMemo(() => ultimosMovimientos(d), [d])
 
   if (!fincas.length) return <div className="page"><h1>Bienvenido, {org!.name}</h1><div className="card"><h2>Empecemos por tu primera finca</h2><p className="muted">Ponele nombre, elegí qué tiene plantado y cuántos cuadros. Después le cargás curaciones, riegos y cosechas.</p><div className="quick"><button className="btn primary" onClick={() => go('fincas')}>+ Cargar mi finca</button><button className="btn" onClick={abrirRecorrido}>Ver cómo funciona</button></div></div>
