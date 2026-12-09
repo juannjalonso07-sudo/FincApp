@@ -33,7 +33,11 @@ export interface Curacion { fecha: string; cu: string[]; items: ItemCura[]; nota
 export interface Cosecha { cu: string; fecha: string; dest: Dest; n: number; kgBin: number; carencia: { motivo: string; libre: string } | null; cuadrilla?: string | null; cuadros?: string[] }   // cuadros: de dónde salió la fruta; vacío o ausente = toda la finca
 export interface Bin { cosecha_id: string; kg: number | null }
 export interface Riego { cu: string; fecha: string; horas: number; m3: number; mm: number }
-export interface Tarea { t: string; cu: string | null; fecha: string; hecha: boolean }
+/** Alguien a cargo de una tarea. `u`: id de usuario si es del equipo (tiene cuenta); sin `u`, es un nombre suelto (p. ej. alguien de la cuadrilla). */
+export interface Responsable { u?: string; n: string }
+/** Tarea. `cu`: finca (o null). `cuadros`: cuadros de esa finca (vacío o ausente = toda la finca). `resp`: a cargo. `asig`: id de quien la asignó.
+ *  `foto`: como en Producto (data URL achicada, null = se quitó). `nota`: detalle. */
+export interface Tarea { t: string; cu: string | null; fecha: string; hecha: boolean; cuadros?: string[]; resp?: Responsable | null; asig?: string; foto?: string | null; nota?: string }
 export interface Precio { esp: string; zona: string; dest: Dest; moneda: 'ARS' | 'USD'; p: number; fecha: string; temp: string }
 
 /** Turno de riego semanal: qué finca, qué días (0 = domingo), a qué hora y cuántas horas. */

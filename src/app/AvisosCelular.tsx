@@ -3,6 +3,7 @@ import { alCambiarActualizacion, estadoActualizacion } from './actualizar'
 import { activar, alCambiarPref, guardarPref, permiso, prefAvisos, reprogramar, soporte, yaDecidio, type Permiso } from './avisos-cel'
 import { useCuras, useFincas, useProductos, useTareas } from './hooks'
 import { useData } from './DataProvider'
+import { useAuth } from './AuthProvider'
 import { TIPOS_AVISO, type DiasClima } from '../domain/avisos'
 
 /** Pronóstico guardado por la pantalla Clima (se actualiza al abrir Inicio). */
@@ -18,14 +19,15 @@ export function AvisosCelular() {
   const fincas = useFincas(), curas = useCuras(), tareas = useTareas(), { map } = useProductos()
   const act = useSyncExternalStore(alCambiarActualizacion, estadoActualizacion), prefTxt = usePref()
   const [clima, setClima] = useState(climaGuardado)
+  const yo = useAuth().user?.id ?? null
   // Finca de ejemplo (tutorial): no se programan avisos con datos inventados; quedan los de la empresa real.
   const ejemplo = !!(useData() as { ejemplo?: boolean }).ejemplo
   useEffect(() => { const f = () => setClima(climaGuardado()); window.addEventListener(CLIMA_EVENTO, f); return () => window.removeEventListener(CLIMA_EVENTO, f) }, [])
   useEffect(() => {
     if (ejemplo) return
-    const t = setTimeout(() => { reprogramar({ fincas, curas, prods: map, tareas, clima, apk: act.tipo === 'apk' ? act.version : null }).catch((e) => console.warn('No se pudieron programar los avisos', e)) }, 1500)
+    const t = setTimeout(() => { reprogramar({ fincas, curas, prods: map, tareas, clima, yo, apk: act.tipo === 'apk' ? act.version : null }).catch((e) => console.warn('No se pudieron programar los avisos', e)) }, 1500)
     return () => clearTimeout(t)
-  }, [fincas, curas, map, tareas, clima, act, prefTxt, ejemplo])
+  }, [fincas, curas, map, tareas, clima, yo, act, prefTxt, ejemplo])
   return ejemplo ? null : <InvitarAvisos />
 }
 

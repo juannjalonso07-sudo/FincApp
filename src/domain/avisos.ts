@@ -1,6 +1,7 @@
 import { libreDe, type Row } from './carencia'
 import { addDays, todayISO } from './dates'
 import { RUT_DIAS_AVISO } from './finca'
+import { esParaMi } from './tareas'
 import type { Curacion, Finca, Producto, Tarea } from './types'
 
 /**
@@ -13,7 +14,7 @@ export type TipoAviso = 'helada' | 'carencia' | 'tareas' | 'rut' | 'version'
 export const TIPOS_AVISO: { k: TipoAviso; t: string; s: string }[] = [
   { k: 'helada', t: 'Heladas', s: 'La noche anterior, si el pronóstico da mínima de 2 °C o menos.' },
   { k: 'carencia', t: 'Fin de carencia', s: 'A las 7, el día que una finca queda libre para cosechar.' },
-  { k: 'tareas', t: 'Tareas', s: 'A las 8, las tareas del día y las que quedaron atrasadas.' },
+  { k: 'tareas', t: 'Tareas', s: 'A las 8, tus tareas del día y las que quedaron atrasadas. Y enseguida, cuando alguien te asigna una.' },
   { k: 'rut', t: 'Vencimiento del RUT', s: 'A las 9, un mes y una semana antes de que venza el RUT de una finca, y el día que vence.' },
   { k: 'version', t: 'Versión nueva', s: 'Cuando hay que bajar e instalar la app de nuevo.' },
 ]
@@ -29,6 +30,8 @@ export interface DiasClima { time: string[]; tmin: number[] }
 export interface DatosAvisos {
   fincas: Row<Finca>[]; curas: Row<Curacion>[]; prods: Record<string, Producto>; tareas: Row<Tarea>[]
   clima: DiasClima | null
+  /** Usuario de este equipo: las tareas asignadas a otra persona del equipo no se le avisan. */
+  yo?: string | null
   /** Versión que hay que instalar a mano (el .apk cambió por dentro). */
   apk?: string | null
 }
@@ -74,7 +77,11 @@ export function planAvisos(d: DatosAvisos, pref: PrefAvisos, ahora = Date.now())
   }
 
   if (pref.tareas) {
-    const abiertas = d.tareas.filter((t) => !t.f.hecha)
+    const abiertas = d.tareas.filter((t) => !t.f.hecha && esParaMi(t.f, d.yo))
+    // Recién asignada por otra persona: se avisa enseguida, una sola vez.
+    if (d.yo) for (const t of abiertas) if (t.f.resp?.u === d.yo && t.f.asig && t.f.asig !== d.yo && t.f.fecha >= hoy)
+      out.push({ clave: `asignada:${t.id}:${d.yo}`, tipo: 'tareas', at: ahora, ir: 'tareas', tarde: true, titulo: `Te asignaron una tarea: ${corto(t.f.t)}`,
+        cuerpo: t.f.fecha === hoy ? 'Es para hoy.' : `Para el ${Number(t.f.fecha.slice(8))}/${Number(t.f.fecha.slice(5, 7))}.` })
     const porDia = new Map<string, Row<Tarea>[]>()
     for (const t of abiertas) if (t.f.fecha >= hoy && t.f.fecha <= addDays(hoy, DIAS_ADELANTE)) porDia.set(t.f.fecha, [...(porDia.get(t.f.fecha) ?? []), t])
     for (const [dia, ts] of porDia) {

@@ -44,6 +44,25 @@ describe('avisos al celular', () => {
     expect(t[1].at).toBe(alas('2026-12-09', 8))
   })
 
+  it('tareas con responsable: las de otra persona del equipo no se avisan; la que me asignan, enseguida y una vez', () => {
+    const d = base()
+    d.yo = 'yo'
+    d.tareas = [
+      { id: '40', f: { t: 'Mía', cu: null, fecha: '2026-12-09', hecha: false, resp: { u: 'yo', n: 'Juan' }, asig: 'pedro' } },
+      { id: '41', f: { t: 'De Pedro', cu: null, fecha: '2026-12-09', hecha: false, resp: { u: 'pedro', n: 'Pedro' }, asig: 'yo' } },
+      { id: '42', f: { t: 'De la cuadrilla', cu: null, fecha: '2026-12-09', hecha: false, resp: { n: 'Don Ramón' } } },
+      { id: '43', f: { t: 'Me la puse yo', cu: null, fecha: '2026-12-10', hecha: false, resp: { u: 'yo', n: 'Juan' }, asig: 'yo' } },
+      { id: '44', f: { t: 'Vieja', cu: null, fecha: '2026-12-01', hecha: false, resp: { u: 'yo', n: 'Juan' }, asig: 'pedro' } },
+    ]
+    const t = planAvisos(d, on, ahora).filter((a) => a.tipo === 'tareas')
+    expect(t.find((a) => a.clave.startsWith('tareas:2026-12-09'))?.cuerpo).toBe('Mía · De la cuadrilla')
+    expect(t.some((a) => a.cuerpo.includes('De Pedro') || a.titulo.includes('De Pedro'))).toBe(false)
+    const asig = t.filter((a) => a.clave.startsWith('asignada:'))
+    expect(asig).toEqual([expect.objectContaining({ clave: 'asignada:40:yo', titulo: 'Te asignaron una tarea: Mía', cuerpo: 'Para el 9/12.', at: ahora, tarde: true })])
+    // Sin usuario (modo local) se avisan todas, como antes.
+    expect(planAvisos({ ...d, yo: null }, on, ahora).find((a) => a.clave.startsWith('tareas:2026-12-09'))?.cuerpo).toBe('Mía · De Pedro · De la cuadrilla')
+  })
+
   it('una tarea hecha deja de avisarse', () => {
     const d = base(); d.tareas = d.tareas.map((t) => ({ ...t, f: { ...t.f, hecha: true } }))
     expect(planAvisos(d, on, ahora).filter((a) => a.tipo === 'tareas')).toEqual([])
