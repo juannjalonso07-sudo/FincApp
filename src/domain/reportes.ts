@@ -1,6 +1,7 @@
 import type { Row } from './carencia'
 import { ESP } from './catalog'
 import { addDays, temporada } from './dates'
+import { METODOS as METODOS_RIEGO, type MetodoRiego } from './riego'
 import { DEST, ESTADO_ENTREGA, type Cosecha, type Cuadro, type Curacion, type Entrega, type Fertilizacion, type Fertilizante, type Finca, type Monitoreo, type Producto, type Riego, type Trampa } from './types'
 import { cuadrosDeCura, diasCarencia, nroCuadro } from './carencia'
 import { climaTexto, haTratadas } from './aplicacion'
@@ -54,7 +55,7 @@ export function cuaderno(o: { temp: string; fincaId?: string; fincas: Row<Finca>
   const fen: Tabla = { titulo: 'Estados fenológicos', cols: ['Fecha', 'Finca', 'Cultivo', 'Cuadros', 'Estado', 'Escala', 'Monitoreó'], filas: [] }
   for (const m of mons) for (const x of m.f.fen ?? []) fen.filas.push([dmy(m.f.fecha), fn(m.f.cu), ESP[x.esp]?.n ?? x.esp, x.cuadros?.length ? qs(m.f.cu, x.cuadros) : 'Todos los del cultivo', x.et, escalaDe(x.esp).escala, m.f.quien ?? ''])
   const cos: Tabla = { titulo: 'Cosechas', cols: ['Fecha', 'Finca', 'Cuadros', 'Destino', 'Bines', 'Kg', 'Cosecha en carencia'], filas: o.cosechas.filter((c) => enT(c.f.fecha) && deF(c.f.cu)).sort(ord).map((c) => [dmy(c.f.fecha), fn(c.f.cu), qs(c.f.cu, c.f.cuadros), DEST[c.f.dest], c.f.n, Math.round(c.f.n * c.f.kgBin), c.f.carencia ? `Sí: ${c.f.carencia.motivo}` : 'No']) }
-  const rie: Tabla = { titulo: 'Riegos', cols: ['Fecha', 'Finca', 'Horas', 'm³', 'mm'], filas: o.riegos.filter((r) => enT(r.f.fecha) && deF(r.f.cu)).sort(ord).map((r) => [dmy(r.f.fecha), fn(r.f.cu), r.f.horas, r.f.m3, r.f.mm]) }
+  const rie: Tabla = { titulo: 'Riegos', cols: ['Fecha', 'Finca', 'Cuadros', 'Horas', 'm³', 'mm', 'm³/ha', 'Cómo se calculó'], filas: o.riegos.filter((r) => enT(r.f.fecha) && deF(r.f.cu)).sort(ord).map((r) => [dmy(r.f.fecha), fn(r.f.cu), qs(r.f.cu, r.f.cuadros), r.f.horas, r.f.m3, r.f.mm, r.f.m3ha ?? '', r.f.met === 'manual' ? 'Medido a mano' : r.f.met === 'mixto' ? 'Por horas (varios sistemas)' : r.f.met && r.f.met in METODOS_RIEGO ? `Por horas (${METODOS_RIEGO[r.f.met as MetodoRiego].n.toLowerCase()})` : 'Por horas']) }
   const ent: Tabla = { titulo: 'Entregas', cols: ['Fecha', 'Finca', 'Comprador', 'Remito', 'Bines', 'Kg', 'Precio/kg', 'Moneda', 'Estado'], filas: o.entregas.filter((e) => enT(e.f.fecha) && deF(e.f.cu)).sort(ord).map((e) => [dmy(e.f.fecha), fn(e.f.cu), e.f.comprador, e.f.remito, e.f.bins, e.f.kg, e.f.precio ?? '', e.f.moneda, ESTADO_ENTREGA[e.f.estado]]) }
   // Datos de cada finca (RENSPA, RUT, catastro, derecho de riego): los pide el auditor al principio del cuaderno.
   const fin: Tabla = { titulo: 'Datos de las fincas', cols: ['Finca', 'Domicilio', 'Hectáreas', 'Ubicación (lat, long)', 'RENSPA', 'RUT', 'Vence el RUT', 'Catastro', 'N.º de irrigación', 'Casa', 'Galpón', 'Corriente eléctrica'],
