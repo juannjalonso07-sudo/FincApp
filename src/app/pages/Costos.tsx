@@ -6,7 +6,8 @@ import type { Row } from '../../domain/carencia'
 import { CATS, costosTemporada, enPesos, fmtMonto, fmtPlata, gastoDeForm, porUnidad, temporadasCon, vacio, type FormGasto, type Monto, type ResFinca } from '../../domain/costos'
 import { etiquetaCuadro } from '../../domain/cuadros'
 import { fmtDate, temporada, todayISO } from '../../domain/dates'
-import type { CatGasto, Gasto, Moneda, RiegoCfg } from '../../domain/types'
+import type { CatGasto, Gasto, Moneda } from '../../domain/types'
+import type { RiegoCfg } from '../../domain/riego'
 import { derivedId, uuidv7 } from '../../lib/ids'
 import { CuadroPicker, Empty, Field, nombresCuadros } from '../ui'
 
@@ -120,7 +121,7 @@ export function Costos({ preset }: Nav) {
         <Precio valor={p.f.pr} moneda={p.f.prm} unidad={p.f.u === 'L/ha' ? 'L' : 'kg'} onSave={(pr, prm) => void store.patch('fertilizante', p.id, { pr, prm })} /></li>)}</ul> : <Empty>Cargá tus fertilizantes en Fertilización.</Empty>}
       <h3>Agua de riego</h3><p className="muted small">Lo que te cuesta cada m³ regado (canon de riego, luz o gasoil de la bomba). Se multiplica por los m³ de cada riego.</p>
       {fincas.length ? <ul className="plain">{fincas.map((x) => { const id = derivedId(x.id, 'riegocfg'), c = riegoCfg.find((r) => r.id === id)?.f
-        return <li key={x.id} className="between"><span>{x.f.n}</span><Precio valor={c?.costoM3} moneda={c?.m3m} unidad="m³" onSave={(costoM3, m3m) => void store.patch('riegocfg', id, { finca_id: x.id, costoM3, m3m, ...(c?.caudal ? {} : { caudal: 10 }) })} /></li> })}</ul> : null}
+        return <li key={x.id} className="between"><span>{x.f.n}</span><Precio valor={c?.costoM3} moneda={c?.m3m} unidad="m³" onSave={(costoM3, m3m) => void store.patch('riegocfg', id, { finca_id: x.id, costoM3, m3m })} /></li> })}</ul> : null}
       <p className="muted small">La mano de obra de cosecha sale del pago por bin de cada cuadrilla (en Cuadrillas) y los ingresos, del precio por kg de cada entrega (en Entregas).</p>
     </section>
   </div>

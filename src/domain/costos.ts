@@ -2,7 +2,8 @@ import type { Row } from './carencia'
 import { cuadrosDeCura } from './carencia'
 import { cuadrosDeFert } from './fertilizacion'
 import { temporada } from './dates'
-import type { CatGasto, Cosecha, Cuadrilla, Cuadro, Curacion, Entrega, Fertilizacion, Fertilizante, Finca, Gasto, Moneda, Producto, Riego, RiegoCfg } from './types'
+import type { CatGasto, Cosecha, Cuadrilla, Cuadro, Curacion, Entrega, Fertilizacion, Fertilizante, Finca, Gasto, Moneda, Producto, Riego } from './types'
+import type { RiegoCfg } from './riego'
 
 /** Rubros de costo. Agroquímicos, fertilizantes, mano de obra de cosecha y riego también se calculan solos con lo que ya está cargado. */
 export const CATS: Record<CatGasto, string> = {
