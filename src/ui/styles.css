@@ -390,6 +390,9 @@ a.nav{text-decoration:none}
 
 /* Botón flotante y panel de Piche */
 .piche-fab{position:fixed;right:24px;bottom:24px;z-index:40;display:flex;align-items:center;gap:8px;height:56px;padding:0 20px 0 14px;border:0;border-radius:var(--r-full);background:var(--primary);color:var(--primary-ink);font:700 15px var(--font);box-shadow:var(--shadow-3);cursor:pointer;animation:pop var(--d3) var(--ease-spring) both;transition:transform var(--d1) var(--ease),box-shadow var(--d2)}
+.piche-fab{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.piche-fab.moviendo{transition:none;cursor:grabbing;transform:scale(1.08);box-shadow:0 14px 34px rgb(0 0 0 / .3);animation:none}
+.side.open ~ .piche-fab{display:none}
 .piche-fab:hover{transform:translateY(-2px);box-shadow:0 10px 28px rgb(0 0 0 / .22)}
 .piche-fab:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
 .piche-punto{position:absolute;top:6px;right:8px;width:12px;height:12px;border-radius:50%;background:var(--warn);border:2px solid var(--primary)}
