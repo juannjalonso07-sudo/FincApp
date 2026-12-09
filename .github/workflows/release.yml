@@ -27,6 +27,7 @@ jobs:
       - run: npm ci
       - run: npm run tauri build
         env:
+          FINCAPP_NATIVO: '1'
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
           VITE_ESRI_KEY: ${{ secrets.VITE_ESRI_KEY }}
