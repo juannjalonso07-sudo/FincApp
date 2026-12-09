@@ -8,16 +8,18 @@ import { DEST, type Dest, type Cuadro } from '../../domain/types'
 import { PLAN_INFO, can, fincasLeft } from '../../plans/plans'
 import { uuidv7 } from '../../lib/ids'
 import { CeldaCuadro, Empty, Field, Fruit } from '../ui'
-import { MAX_COLS, etiquetaCuadro, filasNecesarias, lugaresLibres, mover, reacomodar, validarAlta } from '../../domain/cuadros'
+import { MAX_COLS, asignarPlantas, etiquetaCuadro, filasNecesarias, lugaresLibres, mover, reacomodar, repartirCuadros, validarAlta, validarReparto, type PlantaAlta } from '../../domain/cuadros'
 
 const YEAR = new Date().getFullYear()
+/** Un cultivo en el formulario de finca nueva: `n` vacío = repartir solo. */
+interface PlantaForm { esp: string; var: string; n: string }
 const norm = (t: string) => t.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
 
 export function Fincas(_: Nav) {
   const ask = useConfirm()
   const org = useAuth().org!, { store } = useData(), fincas = useFincas(), cuadros = useCuadros(), vars = useRows<{ esp: string; n: string }>('variedad')
   const [sel, setSel] = useState<string | null>(null), [brush, setBrush] = useState<string | null>(null), [q, setQ] = useState<string | null>(null)
-  const [nf, setNf] = useState({ n: '', cult: 'durazno', dest: 'exportacion' as Dest, cols: '3', rows: '3' }), [err, setErr] = useState<Record<string, string>>({}), [note, setNote] = useState<string | null>(null)
+  const [nf, setNf] = useState({ n: '', dest: 'exportacion' as Dest, cols: '3', rows: '3' }), [plantas, setPlantas] = useState<PlantaForm[]>([{ esp: 'durazno', var: '', n: '' }]), [err, setErr] = useState<Record<string, string>>({}), [note, setNote] = useState<string | null>(null)
   const owner = can.manageFincas(org.role), left = fincasLeft(org.plan, fincas.length)
   const finca = fincas.find((f) => f.id === sel) ?? null
   const mine = finca ? cuadros.filter((c) => c.f.finca_id === finca.id) : []
@@ -29,13 +31,18 @@ export function Fincas(_: Nav) {
     if (nf.n.trim().length < 2) er.n = 'Escribí el nombre de la finca (al menos 2 letras).'
     if (!Number.isInteger(cols) || cols < 1 || cols > 12) er.cols = 'Entre 1 y 12 cuadros de ancho.'
     if (!Number.isInteger(rows) || rows < 1 || rows > 12) er.rows = 'Entre 1 y 12 cuadros de largo.'
+    const pa: PlantaAlta[] = plantas.map((p) => ({ esp: p.esp, var: p.var.trim().replace(/\s+/g, ' '), n: p.n.trim() ? Number(p.n) : null }))
+    if (!er.cols && !er.rows) { const r = validarReparto(cols * rows, pa); if (r) er.cult = r }
     setErr(er); if (Object.keys(er).length) return
     if (left === 0) return setNote(`Tu plan ${PLAN_INFO[org.plan].name} permite ${PLAN_INFO[org.plan].maxFincas} finca. Pasá al plan Pro para cargar más.`)
     const id = uuidv7()
     const items = [{ entity: 'finca', id, fields: { n: nf.n.trim().replace(/\s+/g, ' '), dest: nf.dest, cols, rows } as Record<string, unknown> }]
-    for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) items.push({ entity: 'cuadro', id: uuidv7(), fields: { finca_id: id, i, j, ha: 1, esp: nf.cult, var: '', anio: YEAR, dens: null, estado: 'joven', nota: '' } })
+    for (const q of asignarPlantas(cols, rows, pa)) items.push({ entity: 'cuadro', id: uuidv7(), fields: { finca_id: id, i: q.i, j: q.j, ha: 1, esp: q.esp, var: q.var, anio: YEAR, dens: null, estado: 'joven', nota: '' } })
+    // Variedades escritas a mano: quedan en la biblioteca del productor para los próximos cuadros.
+    const nuevas = new Map<string, PlantaAlta>(); for (const p of pa) if (p.var && !libDe(p.esp).some((n) => norm(n) === norm(p.var))) nuevas.set(`${p.esp}:${norm(p.var)}`, p)
+    for (const p of nuevas.values()) items.push({ entity: 'variedad', id: uuidv7(), fields: { esp: p.esp, n: p.var } })
     await store.patchMany(items)
-    setNf({ ...nf, n: '' }); setSel(id)
+    setNf({ ...nf, n: '' }); setPlantas([{ esp: plantas[0]?.esp ?? 'durazno', var: '', n: '' }]); setSel(id)
   }
   const paint = async (c: { id: string; f: Cuadro }) => {
     if (brush) await store.patch('cuadro', c.id, { esp: brush, estado: c.f.estado === 'vacio' ? 'joven' : c.f.estado, ...(c.f.esp === brush ? {} : { var: '', pie: '' }) })
@@ -53,6 +60,11 @@ export function Fincas(_: Nav) {
     setQ(null); await store.remove('cuadro', c.id)
   }
   const ha = mine.reduce((s, c) => s + (Number(c.f.ha) || 0), 0)
+  const libDe = (esp: string) => [...new Set([...(VARS[esp] ?? []), ...vars.filter((v) => v.f.esp === esp).map((v) => v.f.n)])]
+  const totalNueva = (Number(nf.cols) || 0) * (Number(nf.rows) || 0)
+  const reparto = repartirCuadros(totalNueva, plantas.map((p) => (p.n.trim() ? Number(p.n) : null)))
+  const setPlanta = (k: number, p: Partial<PlantaForm>) => setPlantas(plantas.map((x, i) => (i === k ? { ...x, ...p } : x)))
+  const tocarCultivo = (esp: string) => setPlantas(plantas.some((p) => p.esp === esp) ? plantas.filter((p) => p.esp !== esp) : [...plantas, { esp, var: '', n: '' }])
 
   return <div className="page wide"><h1>Fincas y cuadros</h1><p className="muted">Armá tu finca como una grilla: cada cuadro tiene su cultivo, variedad, pie, conducción y año de plantación.</p>
     <div className="list">{fincas.length === 0 && <Empty>Todavía no cargaste ninguna finca.</Empty>}
@@ -73,7 +85,15 @@ export function Fincas(_: Nav) {
 
     {owner ? <form className="card" onSubmit={crear} noValidate><h2>Nueva finca</h2>
       <Field label="Nombre" error={err.n}><input value={nf.n} onChange={(e) => setNf({ ...nf, n: e.target.value })} aria-invalid={!!err.n} /></Field>
-      <Field label="¿Qué tiene plantado? (podés cambiar cada cuadro después)"><div className="chips">{Object.keys(ESP).map((k) => <button type="button" key={k} className={`chip ${nf.cult === k ? 'on' : ''}`} aria-pressed={nf.cult === k} onClick={() => setNf({ ...nf, cult: k })}><Fruit esp={k} px={16} />{ESP[k].n}</button>)}</div></Field>
+      <Field label="¿Qué tiene plantado? Elegí uno o varios (podés cambiar cada cuadro después)"><div className="chips">{Object.keys(ESP).map((k) => { const on = plantas.some((p) => p.esp === k); return <button type="button" key={k} className={`chip ${on ? 'on' : ''}`} aria-pressed={on} onClick={() => tocarCultivo(k)}><Fruit esp={k} px={16} />{ESP[k].n}</button> })}</div></Field>
+      {plantas.length > 0 && <div className="plantas-alta" role="group" aria-label="Variedad y cuadros de cada cultivo">{plantas.map((p, k) => <div key={k} className="planta-alta">
+        <span className="pa-n"><Fruit esp={p.esp} px={18} /><strong>{ESP[p.esp]?.n}</strong></span>
+        <label className="field pa-var"><span>Variedad</span><input list={`va-${p.esp}`} value={p.var} maxLength={60} onChange={(e) => setPlanta(k, { var: e.target.value })} placeholder={`Elegí o escribí${(VARS[p.esp] ?? [])[0] ? ` (ej.: ${VARS[p.esp][0]})` : ''}`} /><datalist id={`va-${p.esp}`}>{libDe(p.esp).map((n) => <option key={n} value={n} />)}</datalist></label>
+        <label className="field pa-cant"><span>Cuadros</span><input inputMode="numeric" value={p.n} placeholder={reparto[k] > 0 ? String(reparto[k]) : ''} onChange={(e) => setPlanta(k, { n: e.target.value.replace(/\D/g, '') })} aria-label={`Cuadros de ${ESP[p.esp]?.n}${p.var ? ` ${p.var}` : ''}`} /></label>
+        <span className="pa-acc"><button type="button" className="link" onClick={() => setPlantas([...plantas.slice(0, k + 1), { esp: p.esp, var: '', n: '' }, ...plantas.slice(k + 1)])}>+ Otra variedad</button>
+          <button type="button" className="link bad" aria-label={`Quitar ${ESP[p.esp]?.n}${p.var ? ` ${p.var}` : ''}`} onClick={() => setPlantas(plantas.filter((_, i) => i !== k))}>Quitar</button></span></div>)}
+        <p className="muted small">{plantas.length > 1 ? `Los ${totalNueva} cuadros se reparten entre los cultivos; cambiá los números si querés otra cuenta.` : 'Si no sabés la variedad, dejala vacía y la cargás después en cada cuadro.'} Una variedad que no está en la lista se guarda en tu biblioteca.</p></div>}
+      {err.cult && <p className="err" role="alert">{err.cult}</p>}
       <div className="two"><Field label="Cuadros de ancho" error={err.cols}><input inputMode="numeric" value={nf.cols} onChange={(e) => setNf({ ...nf, cols: e.target.value })} /></Field><Field label="Cuadros de largo" error={err.rows}><input inputMode="numeric" value={nf.rows} onChange={(e) => setNf({ ...nf, rows: e.target.value })} /></Field></div>
       <Field label="Destino habitual"><select value={nf.dest} onChange={(e) => setNf({ ...nf, dest: e.target.value as Dest })}>{Object.entries(DEST).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
       {note && <p className="err" role="alert">{note}</p>}<button className="btn primary">Guardar finca</button></form>

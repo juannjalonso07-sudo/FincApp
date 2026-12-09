@@ -6,6 +6,8 @@ import { fmtDate, todayISO } from '../../domain/dates'
 import { Icon } from '../../ui/icons'
 import { Fruit, Pill } from '../ui'
 import { Clima, type Alerta } from './Clima'
+import { useEjemplo } from '../DataProvider'
+import { abrirRecorrido } from '../Recorrido'
 
 const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado']
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
@@ -21,12 +23,14 @@ const hace = (fecha: string, hoy: string) => (fecha === hoy ? 'Hoy' : fmtDate(fe
 export function Inicio({ go }: Nav) {
   const { org, user } = useAuth()
   const fincas = useFincas(), cuadros = useCuadros(), curas = useCuras(), cosechas = useCosechas(), riegos = useRiegos(), tareas = useTareas(), turnos = useTurnos(), entregas = useEntregas(), { map } = useProductos()
+  const ej = useEjemplo()
   const [sel, setSel] = useState<string | null>(null), [clima, setClima] = useState<Alerta[]>([])
   const hoy = todayISO(), ahora = new Date()
   const d: DatosInicio = useMemo(() => ({ hoy, fincas, cuadros, curas, prods: map, cosechas, riegos, tareas, turnos, entregas }), [hoy, fincas, cuadros, curas, map, cosechas, riegos, tareas, turnos, entregas])
   const avisos = useMemo(() => avisosDeHoy(d), [d]), filas = useMemo(() => estadoFincas(d), [d]), temp = useMemo(() => resumenTemporada(d), [d]), movs = useMemo(() => ultimosMovimientos(d), [d])
 
-  if (!fincas.length) return <div className="page"><h1>Bienvenido, {org!.name}</h1><div className="card"><h2>Empecemos por tu primera finca</h2><p className="muted">Ponele nombre, elegí qué tiene plantado y cuántos cuadros. Después le cargás curaciones, riegos y cosechas.</p><button className="btn primary" onClick={() => go('fincas')}>+ Cargar mi finca</button></div></div>
+  if (!fincas.length) return <div className="page"><h1>Bienvenido, {org!.name}</h1><div className="card"><h2>Empecemos por tu primera finca</h2><p className="muted">Ponele nombre, elegí qué tiene plantado y cuántos cuadros. Después le cargás curaciones, riegos y cosechas.</p><div className="quick"><button className="btn primary" onClick={() => go('fincas')}>+ Cargar mi finca</button><button className="btn" onClick={abrirRecorrido}>Ver cómo funciona</button></div></div>
+    {!ej.activo && <div className="card"><h2>¿Querés verla funcionando primero?</h2><p className="muted">Abrí una finca de ejemplo con cuadros, curas, cosechas y riegos ya cargados. Está aparte de tus datos: no se sube a la nube y la borrás con un toque.</p><button className="btn" onClick={ej.ver}>Ver finca de ejemplo</button></div>}</div>
 
   const todos: Aviso[] = [...clima.map((a): Aviso => ({ k: a.k, t: a.t, s: a.s, ir: 'inicio', icono: 'sol' })), ...avisos]
   const enCarencia = filas.filter((x) => !x.e.libre).length, cur = filas.find((x) => x.f.id === sel)

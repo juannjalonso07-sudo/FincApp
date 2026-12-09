@@ -1,6 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { useAuth } from '../AuthProvider'
-import { useData, useRecords } from '../DataProvider'
+import { ejemploDbName, useData, useEjemplo, useRecords } from '../DataProvider'
+import { abrirRecorrido } from '../Recorrido'
+import { go } from '../router'
 import { PLAN_INFO, ROLE_NAME, can } from '../../plans/plans'
 import { supabase } from '../../supabase/client'
 import { validEmail } from '../../ui/validate'
@@ -36,7 +38,14 @@ export function Miembros() {
 }
 
 interface Sub { status: string; next_payment: string | null; amount: number | null }
-export function PlanPage() {
+/** Plan y Copias son de la cuenta real: mientras se mira el ejemplo, no se muestran (para no exportar ni contar datos inventados). */
+function SoloDatosReales({ titulo }: { titulo: string }) {
+  const ej = useEjemplo()
+  return <div className="page"><h1>{titulo}</h1><div className="card"><p>Ahora estás mirando la finca de ejemplo. Volvé a tus datos para ver esta pantalla.</p><button className="btn primary" onClick={ej.salir}>Volver a mis datos</button></div></div>
+}
+
+export function PlanPage() { return useEjemplo().activo ? <SoloDatosReales titulo="Plan" /> : <PlanReal /> }
+function PlanReal() {
   const a = useAuth(), org = a.org!, fincas = useRecords('finca'), ask = useConfirm()
   const [sub, setSub] = useState<Sub | null>(null), [busy, setBusy] = useState(false), [err, setErr] = useState<string | null>(null), [codigo, setCodigo] = useState<string | null>(null)
   const owner = can.manageBilling(org.role), cloud = a.mode === 'cloud' && !!supabase, volvio = location.hash.includes('pago=volviste')
@@ -69,7 +78,8 @@ export function PlanPage() {
     {err && <p className="err" role="alert">{err}</p>}</div>
 }
 
-export function Copias() {
+export function Copias() { return useEjemplo().activo ? <SoloDatosReales titulo="Copias de seguridad" /> : <CopiasReal /> }
+function CopiasReal() {
   const { store } = useData(); const org = useAuth().org!; const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null)
   const last = Number(localStorage.getItem('fincapp.lastBackup') || 0), days = last ? Math.floor((Date.now() - last) / 864e5) : null
   async function down() {
@@ -89,7 +99,7 @@ export function Copias() {
 
 /** Perfil, empresas (cambiar o crear otra), tus datos y borrar la cuenta. */
 export function Cuenta() {
-  const a = useAuth(), { store } = useData(), ask = useConfirm(), org = a.org!, cloud = a.mode === 'cloud' && !!supabase
+  const a = useAuth(), { store } = useData(), ej = useEjemplo(), ask = useConfirm(), org = a.org!, cloud = a.mode === 'cloud' && !!supabase
   const [name, setName] = useState(a.user?.name ?? ''), [nueva, setNueva] = useState(''), [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null), [busy, setBusy] = useState(false), [conf, setConf] = useState('')
   async function guardarNombre() {
     if (name.trim().length < 3) return setMsg({ ok: false, t: 'Escribí tu nombre y apellido.' })
@@ -99,13 +109,18 @@ export function Cuenta() {
   async function borrar() {
     if (conf !== 'BORRAR') return setMsg({ ok: false, t: 'Escribí BORRAR en mayúsculas para confirmar.' })
     if (!(await ask({ title: '¿Borrar tu cuenta para siempre?', body: 'Se borran tu usuario y las empresas donde sos la única persona. No se puede deshacer. Te recomendamos descargar una copia antes.', ok: 'Borrar mi cuenta', danger: true }))) return
-    setBusy(true); try { await fn('cuenta-borrar', { confirm: 'BORRAR' }); try { indexedDB.deleteDatabase(store.name) } catch { /* ok */ } await a.signOut() } catch (e: any) { setMsg({ ok: false, t: e.message }) } finally { setBusy(false) }
+    setBusy(true); try { await fn('cuenta-borrar', { confirm: 'BORRAR' }); try { indexedDB.deleteDatabase(store.name); if (a.user) indexedDB.deleteDatabase(ejemploDbName(a.user.id, org.id)) } catch { /* ok */ } await a.signOut() } catch (e: any) { setMsg({ ok: false, t: e.message }) } finally { setBusy(false) }
   }
   return <div className="page"><h1>Cuenta</h1>
     {cloud && <section className="card"><h2>Tus datos</h2><p className="muted small">{a.user?.email}</p><div className="inline"><input value={name} onChange={(e) => setName(e.target.value)} aria-label="Nombre completo" placeholder="Nombre completo" /><button className="btn" onClick={() => void guardarNombre()}>Guardar</button></div></section>}
     <section className="card"><h2>Empresas</h2><div className="list">{a.orgs.map((o) => <div key={o.id} className={`row ${o.id === org.id ? 'on' : ''}`}><strong>{o.name}</strong><span className="muted small">{ROLE_NAME[o.role]} · {PLAN_INFO[o.plan].name}</span>
       {o.id === org.id ? <span className="pill2 ok">Abierta</span> : <button className="btn small" onClick={() => a.selectOrg(o.id)}>Abrir</button>}</div>)}</div>
       {cloud && <div className="inline"><input value={nueva} onChange={(e) => setNueva(e.target.value)} placeholder="Nombre de otra empresa" aria-label="Nombre de la nueva empresa" /><button className="btn" disabled={busy} onClick={() => void crear()}>Crear empresa</button></div>}</section>
+    <section className="card"><h2>Ayuda</h2><p className="muted">El recorrido te muestra en cinco pasos cómo cargar tu finca, dibujarla, registrar una cura, ver la carencia y preguntarle a Piche.</p>
+      <div className="quick"><button className="btn" onClick={() => { go('inicio'); abrirRecorrido() }}>Ver el recorrido de bienvenida</button></div>
+      <h3>Finca de ejemplo</h3><p className="muted">Una finca inventada con cuadros, curas, cosechas y riegos para ver la app llena. Vive aparte en este equipo: no se sube a la nube, no cuenta para tu plan y no se mezcla con tus datos.</p>
+      <div className="quick">{ej.activo ? <button className="btn primary" onClick={() => { ej.salir(); go('inicio') }}>Volver a mis datos</button> : <button className="btn" onClick={() => { ej.ver(); go('inicio') }}>Ver la finca de ejemplo</button>}
+        <button className="btn ghost" onClick={async () => { if (await ask({ title: '¿Borrar la finca de ejemplo?', body: `Se borra solo el ejemplo de este equipo. Tus datos de ${org.name} no se tocan.`, ok: 'Borrar el ejemplo', danger: true })) { ej.borrar(); setMsg({ ok: true, t: 'Finca de ejemplo borrada.' }) } }}>Borrar la finca de ejemplo</button></div></section>
     <AvisosConfig />
     <section className="card"><h2>Privacidad</h2><p className="muted">Podés descargar todos tus datos en “Copias”. Por consultas sobre tus datos personales escribí a {CONTACTO}.</p>
       <p><a href={href('legal', { d: 'privacidad' })}>Política de privacidad</a> · <a href={href('legal', { d: 'terminos' })}>Términos</a></p></section>

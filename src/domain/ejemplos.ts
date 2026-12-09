@@ -1,4 +1,7 @@
 import type { Producto } from './types'
+import { addDays } from './dates'
+import { calcRiego } from './riego'
+import { derivedId } from '../lib/ids'
 /**
  * PRODUCTOS DE EJEMPLO para empezar. Las carencias son orientativas:
  * el productor DEBE verificarlas en la etiqueta del producto y en la normativa vigente (SENASA / país de destino).
@@ -11,3 +14,45 @@ export const PRODUCTOS_EJEMPLO: Producto[] = [
   { n: 'Tebuconazol', t: 'Fungicida sistémico', c: 14, e: 21, d: 0.8, u: 'L/ha', pr: null },
   { n: 'Aceite mineral', t: 'Coadyuvante', c: 0, e: 0, d: 5, u: 'L/ha', pr: null },
 ]
+
+/**
+ * FINCA DE EJEMPLO: datos inventados para ver la app llena antes de cargar los propios.
+ * Las fechas se arman alrededor de `hoy`, así siempre hay una cura en carencia, una ya libre, cosechas y riegos recientes.
+ * Se guarda en una base aparte del equipo (nunca se sincroniza): ver `ejemploDbName` en src/app/DataProvider.tsx.
+ */
+export const NOMBRE_FINCA_EJEMPLO = 'Finca de ejemplo'
+export interface Item { entity: string; id: string; fields: Record<string, unknown> }
+export function fincaDeEjemplo(hoy: string, id: () => string): Item[] {
+  const fincaId = id(), out: Item[] = [], add = (entity: string, fields: Record<string, unknown>, i = id()) => { out.push({ entity, id: i, fields }); return i }
+  const geo: [number, number][] = [[-33.5772, -69.0331], [-33.5772, -69.0305], [-33.5794, -69.0305], [-33.5794, -69.0331]]
+  add('finca', { n: NOMBRE_FINCA_EJEMPLO, dest: 'exportacion', cols: 3, rows: 2, ha: 6, geo,
+    lug: [{ id: id(), t: 'casa', n: 'Casa', p: [-33.5774, -69.0328] }, { id: id(), t: 'pozo', n: 'Pozo', p: [-33.5792, -69.0307] }] }, fincaId)
+  const base = { finca_id: fincaId, ha: 1, nota: '', viv: 'Vivero Los Andes', dh: 4.5, dp: 2.5, dens: 889 }
+  const durazno = { ...base, esp: 'durazno', estado: 'produccion', anio: 2016, cond: 'Tatura (en V)', pie: 'Nemaguard' }
+  const ciruela = { ...base, esp: 'ciruela', estado: 'produccion', anio: 2014, cond: 'Vaso', pie: 'Mariana 2624' }
+  const d = [add('cuadro', { ...durazno, i: 0, j: 0, var: 'Elegant Lady' }), add('cuadro', { ...durazno, i: 1, j: 0, var: 'Elegant Lady' }), add('cuadro', { ...durazno, i: 2, j: 0, var: 'Pavía Catherina', nom: 'Lote del fondo' })]
+  const c = [add('cuadro', { ...ciruela, i: 0, j: 1, var: 'D’Agen' }), add('cuadro', { ...ciruela, i: 1, j: 1, var: 'Santa Rosa' })]
+  add('cuadro', { ...base, esp: 'cereza', estado: 'joven', anio: 2024, var: 'Lapins', cond: 'Multieje (KGB / UFO)', pie: 'Gisela 6', i: 2, j: 1, nota: 'Recién plantado: todavía no produce.' })
+
+  const prod: Record<string, string> = {}
+  for (const p of PRODUCTOS_EJEMPLO) prod[p.n] = add('producto', { ...p })
+  const item = (n: string, dosis: number, plaga?: string) => { const p = PRODUCTOS_EJEMPLO.find((x) => x.n === n)!; return { p: prod[n], dosis, ...(plaga ? { plaga } : {}), car: { n: p.n, c: p.c, e: p.e } } }
+  const apl = { hora: '07:30', apl: 'Pedro Gómez', resp: 'Ing. Agr. Laura Díaz (MP 1234)', maq: 'Turbopulverizadora 2000 L', caldo: 1500 }
+  add('curacion', { fecha: addDays(hoy, -25), cu: [fincaId], items: [item('Oxicloruro de cobre', 2, 'Torque'), item('Aceite mineral', 5)], nota: '', ...apl, clima: { viento: 5, dir: 'S', temp: 16, hum: 60, cielo: 'Despejado' } })
+  add('curacion', { fecha: addDays(hoy, -12), cu: [fincaId], items: [item('Spinosad', 0.15, 'Grafolita')], nota: '', ...apl, clima: { viento: 8, dir: 'SE', temp: 21, hum: 50, cielo: 'Despejado' } })
+  add('curacion', { fecha: addDays(hoy, -4), cu: [fincaId], cuadros: { [fincaId]: d }, items: [item('Tebuconazol', 0.8, 'Monilia')], nota: 'Solo los duraznos, por las lluvias.', ...apl, clima: { viento: 4, dir: 'N', temp: 19, hum: 70, cielo: 'Nublado' } })
+
+  const cuadrilla = add('cuadrilla', { n: 'Cuadrilla Los Álamos', jefe: 'Ramón Ortiz', personas: 10, tarifa: 3500, activa: true })
+  add('cosecha', { cu: fincaId, fecha: addDays(hoy, -6), dest: 'mercado_interno', n: 12, kgBin: 400, carencia: null, cuadrilla, cuadros: c })
+  add('cosecha', { cu: fincaId, fecha: addDays(hoy, -1), dest: 'exportacion', n: 8, kgBin: 380, carencia: null, cuadrilla, cuadros: c })
+  add('entrega', { fecha: addDays(hoy, -6), cu: fincaId, dest: 'mercado_interno', comprador: 'Mercado Central (puesto 214)', remito: '0001-00004521', bins: 12, kg: 4800, precio: 650, moneda: 'ARS', estado: 'recibida' })
+
+  add('riegocfg', { finca_id: fincaId, caudal: 30 }, derivedId(fincaId, 'riegocfg'))
+  for (const dd of [-10, -6, -2]) add('riego', { cu: fincaId, fecha: addDays(hoy, dd), horas: 8, ...calcRiego(8, 30, 6) })
+  add('turno', { cu: fincaId, dias: [1, 4], hora: '06:00', horas: 8, resp: 'Pedro Gómez', activo: true })
+
+  add('tarea', { t: 'Revisar trampas de grafolita', cu: fincaId, fecha: hoy, hecha: false })
+  add('tarea', { t: 'Raleo en los duraznos', cu: fincaId, fecha: addDays(hoy, 3), hecha: false })
+  add('tarea', { t: 'Limpiar filtros del goteo', cu: fincaId, fecha: addDays(hoy, -3), hecha: true })
+  return out
+}
