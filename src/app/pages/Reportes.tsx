@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useAuth } from '../AuthProvider'
-import { useCosechas, useCuras, useEntregas, useCuadros, useFincas, useProductos, useRiegos, type Nav } from '../hooks'
+import { useCosechas, useCuras, useFertilizaciones, useFertilizantes, useEntregas, useCuadros, useFincas, useProductos, useRiegos, type Nav } from '../hooks'
 import { cuaderno, csv, type Tabla } from '../../domain/reportes'
 import { temporada, todayISO } from '../../domain/dates'
 import { canUse } from '../../plans/plans'
@@ -8,10 +8,10 @@ import { download } from '../download'
 
 /** Reportes exportables (plan Pro): cuaderno de campo en PDF y planillas CSV para Excel. Se generan en el equipo, sin conexión. */
 export function Reportes({ go }: Nav) {
-  const org = useAuth().org!, fincas = useFincas(), cuadros = useCuadros(), curas = useCuras(), cosechas = useCosechas(), riegos = useRiegos(), entregas = useEntregas(), { map: prods } = useProductos()
-  const temps = useMemo(() => [...new Set([temporada(todayISO()), ...[...curas, ...cosechas, ...riegos, ...entregas].map((r) => temporada(r.f.fecha))])].sort().reverse(), [curas, cosechas, riegos, entregas])
+  const org = useAuth().org!, fincas = useFincas(), cuadros = useCuadros(), curas = useCuras(), cosechas = useCosechas(), riegos = useRiegos(), entregas = useEntregas(), { map: prods } = useProductos(), ferts = useFertilizaciones(), { map: fertilizantes } = useFertilizantes()
+  const temps = useMemo(() => [...new Set([temporada(todayISO()), ...[...curas, ...ferts, ...cosechas, ...riegos, ...entregas].map((r) => temporada(r.f.fecha))])].sort().reverse(), [curas, ferts, cosechas, riegos, entregas])
   const [temp, setTemp] = useState(temps[0]), [fincaId, setFincaId] = useState(''), [busy, setBusy] = useState(false)
-  const tablas = useMemo(() => cuaderno({ temp, fincaId: fincaId || undefined, fincas, curas, cosechas, riegos, entregas, prods, cuadros }), [temp, fincaId, fincas, curas, cosechas, riegos, entregas, prods, cuadros])
+  const tablas = useMemo(() => cuaderno({ temp, fincaId: fincaId || undefined, fincas, curas, cosechas, riegos, entregas, prods, cuadros, ferts, fertilizantes }), [temp, fincaId, fincas, curas, cosechas, riegos, entregas, prods, cuadros, ferts, fertilizantes])
   const pro = canUse(org.plan, 'exportReports'), base = `fincapp-${temp.replace('/', '-')}${fincaId ? '-' + (fincas.find((f) => f.id === fincaId)?.f.n ?? '').replace(/\W+/g, '-').toLowerCase() : ''}`
 
   async function pdf() {

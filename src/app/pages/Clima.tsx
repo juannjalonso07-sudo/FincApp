@@ -43,7 +43,7 @@ export function Clima({ onAlertas }: { onAlertas?: (a: Alerta[]) => void } = {})
     setBusy(true); setMsg(null)
     try {
       const r = await fetch(metUrl(l.lat, l.lng)); if (!r.ok) throw new Error(String(r.status))
-      const c: Cache = { t: Date.now(), lat: l.lat, lng: l.lng, daily: metADias(await r.json()) }; localStorage.setItem(KEY, JSON.stringify(c)); setCache(c)
+      const c: Cache = { t: Date.now(), lat: l.lat, lng: l.lng, daily: metADias(await r.json()) }; localStorage.setItem(KEY, JSON.stringify(c)); setCache(c); window.dispatchEvent(new Event('fincapp:clima'))   // avisos de helada (AvisosCelular)
     } catch { setMsg('No se pudo actualizar el pronóstico ahora.') } finally { setBusy(false) }
   }, [loc, cache, busy])
   useEffect(() => { void refresh(false) }, [loc, sync.status]) // eslint-disable-line react-hooks/exhaustive-deps

@@ -31,10 +31,19 @@ export function decidir(m: Manifiesto | null, buildActual: number, versionCode: 
   return 'web'
 }
 
-let iniciado = false
+let iniciado = false, ultima = 0
+const CADA = 6 * 36e5   // en Android, al volver a la app se revisa de nuevo si pasaron 6 horas (para el aviso de versión nueva)
 export async function buscarActualizacion() {
   if (iniciado) return
   iniciado = true
+  await revisar()
+  if (Capacitor.getPlatform() === 'android') {
+    const { App } = await import('@capacitor/app')
+    await App.addListener('appStateChange', ({ isActive }) => { if (isActive && estado.tipo === 'nada' && Date.now() - ultima > CADA) void revisar() })
+  }
+}
+async function revisar() {
+  ultima = Date.now()
   try {
     if ('__TAURI_INTERNALS__' in window) await windows()
     else if (Capacitor.getPlatform() === 'android') await android()
