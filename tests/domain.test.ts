@@ -140,14 +140,14 @@ describe('reportes', () => {
     const t = cuaderno({ temp: '2026/27', fincas: [{ id: 'a', f: { n: 'Lote 1', dest: 'exportacion', cols: 1, rows: 1 } }],
       curas: [{ id: 'c', f: { fecha: '2026-11-01', cu: ['a'], items: [{ p: 'x', dosis: 0.5, car: { n: 'Captan', c: 7, e: 14 } }], nota: '' } }, { id: 'old', f: { fecha: '2026-05-01', cu: ['a'], items: [], nota: '' } }],
       cosechas: [], riegos: [], entregas: [], prods: {} })
-    expect(t[0].filas).toEqual([['01/11/2026', 'Lote 1', 'Toda la finca', 'Captan', '', '', '0.5', 14, '15/11/2026', '']])
+    expect(t[0].filas).toEqual([['01/11/2026', '', 'Lote 1', 'Toda la finca', '', 'Captan', '', '', '0.5', '', '', '', '', '', '', '', 14, '15/11/2026', '']])
   })
   it('el cuaderno dice en qué cuadros se curó y de cuáles se cosechó', () => {
     const cuadros = [0, 1, 2, 3].map((k) => ({ id: `q${k}`, f: { finca_id: 'a', i: k % 2, j: Math.floor(k / 2), ha: 1, esp: 'pera', var: '', anio: 2020, dens: null, estado: 'produccion' as const, nota: '' } }))
     const t = cuaderno({ temp: '2026/27', fincas: [{ id: 'a', f: { n: 'Lote 1', dest: 'mercado_interno', cols: 2, rows: 2 } }], cuadros,
       curas: [{ id: 'c', f: { fecha: '2026-11-01', cu: ['a'], items: [{ p: 'x', dosis: 1, car: { n: 'Captan', c: 7, e: 14 } }], nota: '', cuadros: { a: ['q3', 'q0'] } } }],
       cosechas: [{ id: 'k', f: { cu: 'a', fecha: '2026-11-20', dest: 'mercado_interno', n: 2, kgBin: 400, carencia: null, cuadros: ['q1'] } }], riegos: [], entregas: [], prods: {} })
-    expect(t[0].filas[0][2]).toBe('1, 4'); expect(t[1].filas[0][2]).toBe('2')
+    expect(t[0].filas[0][t[0].cols.indexOf('Cuadros')]).toBe('1, 4'); expect(t[1].filas[0][2]).toBe('2')
   })
   it('CSV para Excel en español y sin fórmulas inyectadas', () => {
     const s = csv({ titulo: 'x', cols: ['A', 'B'], filas: [['=HYPERLINK("x")', 1.5], ['a;b', 2]] })
@@ -255,6 +255,6 @@ describe('productos propios con foto', () => {
     const t = cuaderno({ temp: '2026/27', fincas: [{ id: 'a', f: { n: 'Lote 1', dest: 'mercado_interno', cols: 1, rows: 1 } }],
       curas: [{ id: 'c', f: { fecha: '2026-11-01', cu: ['a'], items: [{ p: 'x', dosis: 2, plaga: 'Carpocapsa', car: { n: 'Mi producto', c: 7, e: 14 } }], nota: '' } }],
       cosechas: [], riegos: [], entregas: [], prods: {} })
-    expect(t[0].cols[5]).toBe('Plaga'); expect(t[0].filas[0][5]).toBe('Carpocapsa')
+    const i = t[0].cols.indexOf('Plaga'); expect(i).toBeGreaterThan(-1); expect(t[0].filas[0][i]).toBe('Carpocapsa')
   })
 })
