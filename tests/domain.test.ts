@@ -4,7 +4,7 @@ import { diasCarencia, libreDe, estadoFinca, chequeoCosecha, validarProducto, cu
 import { calcRiego } from '../src/domain/riego'
 import { tendencia, agrupar, validarPrecio } from '../src/domain/mercado'
 import { fruitSvg } from '../src/domain/fruit'
-import { ESP, VARS } from '../src/domain/catalog'
+import { ESP, VARS, PIES, CONDUCCION, PIE_PROPIO, condDe, piesDe, plantasHa } from '../src/domain/catalog'
 
 const prods = { a: { n: 'Spinosad', t: '', c: 7, e: 10, d: 1, u: 'L/ha', pr: null }, b: { n: 'Abamectina', t: '', c: 21, e: 28, d: 1, u: 'L/ha', pr: null } }
 const cura = (id: string, fecha: string, cu: string[], p: string) => ({ id, f: { fecha, cu, items: [{ p, dosis: 1 }], nota: '' } })
@@ -53,6 +53,16 @@ describe('riego y mercado', () => {
 })
 describe('catálogo', () => {
   it('cada cultivo con variedades existe y tiene ícono', () => { for (const k of Object.keys(VARS)) { expect(ESP[k]).toBeTruthy(); expect(fruitSvg(k)).toContain('<svg') } expect(Object.keys(ESP).length).toBeGreaterThanOrEqual(23) })
+  it('pies y conducción: solo cultivos que existen, sin repetidos, y siempre hay opciones', () => {
+    for (const k of [...Object.keys(PIES), ...Object.keys(CONDUCCION)]) expect(ESP[k]).toBeTruthy()
+    for (const k of Object.keys(ESP)) { const p = piesDe(k), c = condDe(k); expect(p).toContain(PIE_PROPIO); expect(new Set(p).size).toBe(p.length); expect(c.length).toBeGreaterThan(0); expect(new Set(c).size).toBe(c.length) }
+    for (const k of Object.keys(VARS)) expect(new Set(VARS[k]).size).toBe(VARS[k].length)
+    expect(condDe('vid')).toContain('Parral cuyano'); expect(piesDe('vid')).toContain('1103 Paulsen'); expect(piesDe('durazno')).toContain('GF 677')
+  })
+  it('plantas por hectárea según el marco de plantación', () => {
+    expect(plantasHa(4, 2)).toBe(1250); expect(plantasHa(2.5, 1)).toBe(4000); expect(plantasHa(3.5, 1.2)).toBe(2381)
+    expect(plantasHa(null, 2)).toBeNull(); expect(plantasHa(4, 0)).toBeNull(); expect(plantasHa(undefined, undefined)).toBeNull()
+  })
 })
 
 describe('carencia guardada en la cura', () => {

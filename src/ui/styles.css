@@ -149,6 +149,9 @@ input[aria-invalid=true]{border-color:var(--bad);box-shadow:0 0 0 3px var(--bad-
 .cell small{font-size:11px;font-weight:600;text-align:center;line-height:1.2}
 .cell.on{outline:2px solid var(--accent);outline-offset:2px}
 .editor,.vpick{border:1px solid var(--line);border-radius:var(--r-md);padding:var(--s4);margin-top:var(--s2);background:var(--surface2);display:grid;gap:var(--s3);animation:rise var(--d3) var(--ease)}
+.plantado{border:1px solid var(--line);border-radius:var(--r-md);padding:var(--s3) var(--s4) var(--s4);margin:0;display:grid;gap:var(--s3);min-width:0}
+.plantado>legend{padding:0 var(--s2);font-weight:650}
+.plantado .chips{margin-top:var(--s2)}
 
 /* ---------- clima ---------- */
 .wxa{list-style:none;padding:0;margin:var(--s3) 0;display:grid;gap:var(--s2)}
