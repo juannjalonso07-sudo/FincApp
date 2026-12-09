@@ -107,12 +107,13 @@ export function validarReparto(total: number, plantas: PlantaAlta[]): string | n
   return null
 }
 /** Qué cultivo y variedad va en cada cuadro, recorriendo la grilla por filas (los de un mismo cultivo quedan juntos). */
-export function asignarPlantas(cols: number, rows: number, plantas: PlantaAlta[]): { i: number; j: number; esp: string; var: string }[] {
-  const ns = repartirCuadros(cols * rows, plantas.map((p) => p.n)), out: { i: number; j: number; esp: string; var: string }[] = []
+/** `k`: a qué cultivo del formulario corresponde cada cuadro (para copiarle año, conducción, marco…). */
+export function asignarPlantas(cols: number, rows: number, plantas: PlantaAlta[]): { i: number; j: number; esp: string; var: string; k: number }[] {
+  const ns = repartirCuadros(cols * rows, plantas.map((p) => p.n)), out: { i: number; j: number; esp: string; var: string; k: number }[] = []
   let p = 0, usados = 0
   for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
     while (p < plantas.length - 1 && usados >= ns[p]) { p++; usados = 0 }
-    out.push({ i, j, esp: plantas[p].esp, var: plantas[p].var.trim() }); usados++
+    out.push({ i, j, esp: plantas[p].esp, var: plantas[p].var.trim(), k: p }); usados++
   }
   return out
 }
@@ -124,4 +125,16 @@ export function validarTamano(qs: Q[], id: string, w: number, h: number, cols: n
   if (q.f.i + w > cols) return `No entra: la grilla tiene ${cols} casillas por fila. Movelo a la izquierda o agregá casillas por fila en “Organizar cuadros”.`
   if (!entra(qs, { i: q.f.i, j: q.f.j, w, h }, cols, id)) return 'Choca con otro cuadro. Movelo o achicá el de al lado primero.'
   return null
+}
+
+/** Qué datos del cuadro faltan cargar, en palabras del productor (para la lista "Datos de los cuadros"). */
+export function faltanDatos(c: { var?: string; hil?: number | null; dh?: number | null; dp?: number | null; dens?: number | null; cond?: string; tplan?: string }): string[] {
+  const out: string[] = []
+  if (!c.var?.trim()) out.push('variedad')
+  if (!c.cond?.trim()) out.push('conducción')
+  if (!c.tplan?.trim()) out.push('tipo de plantación')
+  if (!c.hil) out.push('hileras')
+  if (!c.dh) out.push('distancia entre hileras')
+  if (!c.dens && !(c.dh && c.dp)) out.push('plantas por ha')
+  return out
 }

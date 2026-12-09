@@ -275,7 +275,8 @@ describe('finca nueva con varios cultivos', () => {
   it('asigna cultivo y variedad por filas, juntos', () => {
     const a = asignarPlantas(3, 2, [{ esp: 'durazno', var: ' Elegant Lady ', n: 4 }, { esp: 'ciruela', var: '', n: null }])
     expect(a.map((x) => x.esp)).toEqual(['durazno', 'durazno', 'durazno', 'durazno', 'ciruela', 'ciruela'])
-    expect(a[0]).toEqual({ i: 0, j: 0, esp: 'durazno', var: 'Elegant Lady' })
+    expect(a[0]).toEqual({ i: 0, j: 0, esp: 'durazno', var: 'Elegant Lady', k: 0 })
+    expect(a[5].k).toBe(1)
     expect(a[4]).toMatchObject({ i: 1, j: 1 })
   })
 })
