@@ -204,6 +204,14 @@ describe('operación, cobro y legal (antes migración 0004, hoy en el baseline)'
     const r = (await asUser(db, MGR, `select sync_push('${org}', $1::jsonb) r`, [JSON.stringify([{ op: 'e1', entity: 'entrega', id: uuidv7(), hlc: hl(), set: { bins: 3 } }])])).rows[0] as any
     expect(r.r.applied).toEqual(['e1'])
   })
+  it('fertilizaciones y fertilizantes son tipos válidos y el Encargado los carga y anula', async () => {
+    const id = uuidv7()
+    const r = (await asUser(db, MGR, `select sync_push('${org}', $1::jsonb) r`, [JSON.stringify([
+      { op: 'f1', entity: 'fertilizante', id: uuidv7(), hlc: hl(), set: { n: 'Urea', N: 46, P: 0, K: 0, d: 150, u: 'kg/ha' } },
+      { op: 'f2', entity: 'fertilizacion', id, hlc: hl(), set: { fecha: '2026-12-09', met: 'fertirriego' } },
+      { op: 'f3', entity: 'fertilizacion', id, hlc: hl(), del: true }])])).rows[0] as any
+    expect(r.r.applied).toEqual(['f1', 'f2', 'f3'])
+  })
   it('suscripción autorizada pasa la empresa a Pro; cancelada conserva hasta fin del período; nadie más puede llamarla', async () => {
     await db.query(`insert into subscriptions(org_id, provider_id, created_by) values ('${org}', 'mp-1', '${OWNER}')`)
     await expect(asUser(db, OWNER, `select apply_subscription('mp-1','authorized', now() + interval '30 days')`)).rejects.toThrow()

@@ -1,14 +1,15 @@
 import type { Row } from './carencia'
 import { addDays, temporada } from './dates'
-import { DEST, ESTADO_ENTREGA, type Cosecha, type Cuadro, type Curacion, type Entrega, type Finca, type Producto, type Riego } from './types'
+import { DEST, ESTADO_ENTREGA, type Cosecha, type Cuadro, type Curacion, type Entrega, type Fertilizacion, type Fertilizante, type Finca, type Producto, type Riego } from './types'
 import { cuadrosDeCura, diasCarencia, nroCuadro } from './carencia'
 import { climaTexto, haTratadas } from './aplicacion'
+import { METODOS, cuadrosDeFert, grado, haFertilizadas, unidadesItem } from './fertilizacion'
 
 export interface Tabla { titulo: string; cols: string[]; filas: (string | number)[][] }
 const dmy = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`
 
 /** Cuaderno de campo de una temporada: lo que pide un auditor (GlobalG.A.P., SENASA) y el empaque. */
-export function cuaderno(o: { temp: string; fincaId?: string; fincas: Row<Finca>[]; curas: Row<Curacion>[]; cosechas: Row<Cosecha>[]; riegos: Row<Riego>[]; entregas: Row<Entrega>[]; prods: Record<string, Producto>; cuadros?: Row<Cuadro>[] }): Tabla[] {
+export function cuaderno(o: { temp: string; fincaId?: string; fincas: Row<Finca>[]; curas: Row<Curacion>[]; cosechas: Row<Cosecha>[]; riegos: Row<Riego>[]; entregas: Row<Entrega>[]; prods: Record<string, Producto>; cuadros?: Row<Cuadro>[]; ferts?: Row<Fertilizacion>[]; fertilizantes?: Record<string, Fertilizante> }): Tabla[] {
   const fn = (id: string) => o.fincas.find((f) => f.id === id)?.f.n ?? '—', dest = (id: string) => o.fincas.find((f) => f.id === id)?.f.dest ?? 'mercado_interno'
   /** "Toda la finca" o los números de cuadro ("1, 4, 7"), como los ve el productor en la grilla. */
   const qs = (fincaId: string, ids: string[] | null | undefined) => {
@@ -27,10 +28,19 @@ export function cuaderno(o: { temp: string; fincaId?: string; fincas: Row<Finca>
       curas.filas.push([dmy(c.f.fecha), c.f.hora ?? '', fn(cu), qs(cu, cuadrosDeCura(c.f, cu)), ha ?? '', car?.n ?? p?.n ?? '—', p?.t ?? '', it.plaga ?? '', `${it.dosis} ${p?.u ?? ''}`.trim(), caldo ?? '', total, c.f.maq ?? '', c.f.apl ?? '', climaTexto(c.f.clima), c.f.resp ?? '', c.f.receta ?? '', d, dmy(addDays(c.f.fecha, d)), c.f.nota ?? ''])
     }
   }
+  // Fertilizaciones: qué, cuánto y cómo, con las unidades de N, P₂O₅ y K₂O por hectárea que salen del grado de la etiqueta.
+  const fer: Tabla = { titulo: 'Fertilizaciones', cols: ['Fecha', 'Hora', 'Finca', 'Cuadros', 'Ha', 'Método', 'Fertilizante', 'Grado (N-P₂O₅-K₂O)', 'Dosis por ha', 'Total aplicado', 'N (kg/ha)', 'P₂O₅ (kg/ha)', 'K₂O (kg/ha)', 'Equipo', 'Aplicador', 'Responsable técnico', 'Nota'], filas: [] }
+  for (const x of (o.ferts ?? []).filter((x) => enT(x.f.fecha)).sort(ord)) for (const cu of x.f.cu.filter(deF)) {
+    const ha0 = haFertilizadas(x.f, cu, o.fincas, o.cuadros ?? []), ha = ha0 === undefined ? undefined : Math.round(ha0 * 100) / 100
+    for (const it of x.f.items) {
+      const p = o.fertilizantes?.[it.p], g = it.g ?? p, u = unidadesItem(it, p), un = g?.u ?? 'kg/ha', r = (v: number) => Math.round(v * 100) / 100
+      fer.filas.push([dmy(x.f.fecha), x.f.hora ?? '', fn(cu), qs(cu, cuadrosDeFert(x.f, cu)), ha ?? '', METODOS[x.f.met] ?? '', g?.n ?? '—', g ? grado(g) : '', `${it.dosis} ${un}`, ha !== undefined ? `${r(it.dosis * ha)} ${un.replace('/ha', '')}` : '', u ? u.N : '', u ? u.P : '', u ? u.K : '', x.f.maq ?? '', x.f.apl ?? '', x.f.resp ?? '', x.f.nota ?? ''])
+    }
+  }
   const cos: Tabla = { titulo: 'Cosechas', cols: ['Fecha', 'Finca', 'Cuadros', 'Destino', 'Bines', 'Kg', 'Cosecha en carencia'], filas: o.cosechas.filter((c) => enT(c.f.fecha) && deF(c.f.cu)).sort(ord).map((c) => [dmy(c.f.fecha), fn(c.f.cu), qs(c.f.cu, c.f.cuadros), DEST[c.f.dest], c.f.n, Math.round(c.f.n * c.f.kgBin), c.f.carencia ? `Sí: ${c.f.carencia.motivo}` : 'No']) }
   const rie: Tabla = { titulo: 'Riegos', cols: ['Fecha', 'Finca', 'Horas', 'm³', 'mm'], filas: o.riegos.filter((r) => enT(r.f.fecha) && deF(r.f.cu)).sort(ord).map((r) => [dmy(r.f.fecha), fn(r.f.cu), r.f.horas, r.f.m3, r.f.mm]) }
   const ent: Tabla = { titulo: 'Entregas', cols: ['Fecha', 'Finca', 'Comprador', 'Remito', 'Bines', 'Kg', 'Precio/kg', 'Moneda', 'Estado'], filas: o.entregas.filter((e) => enT(e.f.fecha) && deF(e.f.cu)).sort(ord).map((e) => [dmy(e.f.fecha), fn(e.f.cu), e.f.comprador, e.f.remito, e.f.bins, e.f.kg, e.f.precio ?? '', e.f.moneda, ESTADO_ENTREGA[e.f.estado]]) }
-  return [curas, cos, rie, ent]
+  return [curas, fer, cos, rie, ent]
 }
 
 /** CSV que Excel en español abre bien: separador `;`, coma decimal y BOM UTF-8. Neutraliza fórmulas (=, +, -, @) por seguridad. */
