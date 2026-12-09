@@ -1,7 +1,8 @@
 import { Component, Fragment, useEffect, useState, useSyncExternalStore, type FormEvent, type ReactNode } from 'react'
 import { alCambiarActualizacion, estadoActualizacion } from './actualizar'
 import { AuthProvider, markPendingConsent, useAuth } from './AuthProvider'
-import { DataProvider, useData, useSync } from './DataProvider'
+import { DataProvider, useData, useEjemplo, useSync } from './DataProvider'
+import { Recorrido } from './Recorrido'
 import { PLAN_INFO, ROLE_NAME, can } from '../plans/plans'
 import { validEmail, validPassword } from '../ui/validate'
 import { rejectMessage } from '../sync/messages'
@@ -107,7 +108,7 @@ const PAGES: { k: string; t: string; main?: boolean; sec?: 'op' | 'cuenta' }[] =
   { k: 'miembros', t: 'Equipo', sec: 'cuenta' }, { k: 'plan', t: 'Plan', sec: 'cuenta' }, { k: 'copias', t: 'Copias', sec: 'cuenta' }, { k: 'cuenta', t: 'Cuenta', sec: 'cuenta' },
 ]
 function Shell() {
-  const a = useAuth(); const { engine } = useData(), sync = useSync(), route = useRoute(), org = a.org!, ask = useConfirm()
+  const a = useAuth(); const { engine } = useData(), sync = useSync(), route = useRoute(), org = a.org!, ask = useConfirm(), ej = useEjemplo()
   const nav: Nav = { go: (p, pr) => go(p, { f: pr?.fincaId }), preset: route.params.f ? { fincaId: route.params.f } : undefined }
   const who = a.mode === 'local' ? 'Este equipo' : a.user?.name?.trim() || a.user?.email || 'Productor'
   const [dark, setDark] = useState(document.documentElement.dataset.theme === 'dark'), [more, setMore] = useState(false); const manual = !!themePref()
@@ -126,19 +127,28 @@ function Shell() {
         {a.mode === 'cloud' && <button className="btn small ghost out" onClick={() => void salir()}><Icon n="salir" size={16} />Cerrar sesión</button>}</div></nav>
     {more && <div className="more-scrim" onClick={() => setMore(false)} />}
     <main>
-      <header className="top"><span className={`pill ${sync.status === 'idle' && !sync.pending ? 'ok' : sync.status === 'offline' ? 'neutral' : 'warn'}`} role="status">{a.mode === 'local' ? 'Modo local · sin nube' : label}</span>
+      <header className="top"><span className={`pill ${sync.status === 'idle' && !sync.pending ? 'ok' : sync.status === 'offline' ? 'neutral' : 'warn'}`} role="status">{ej.activo ? 'Finca de ejemplo · no se guarda en la nube' : a.mode === 'local' ? 'Modo local · sin nube' : label}</span>
         {sync.status === 'auth' && <button className="btn small" onClick={() => a.signOut()}>Iniciar sesión</button>}
         {engine && sync.status !== 'syncing' && <button className="btn small" onClick={() => void engine.syncNow()}><Icon n="sync" size={16} />Sincronizar</button>}
         {manual && <button className="btn small" onClick={() => { setTheme('auto'); setDark(document.documentElement.dataset.theme === 'dark') }}>Auto</button>}
         <button className="btn small icon" aria-label={dark ? 'Tema claro' : 'Tema oscuro'} onClick={() => { setTheme(dark ? 'light' : 'dark'); setDark(!dark) }}><Icon n={dark ? 'sol' : 'luna'} /></button></header>
-      <AvisoActualizacion /><InviteBanner /><FailedNotice />
+      <AvisoActualizacion /><AvisoEjemplo /><InviteBanner /><FailedNotice />
       <div key={page + (route.params.f ?? '')}>
         {page === 'inicio' && <Inicio {...nav} />}{page === 'mapa' && <Mapa {...nav} />}{page === 'fincas' && <Fincas {...nav} />}{page === 'curacion' && <Curacion {...nav} />}{page === 'cosecha' && <Cosecha {...nav} />}
         {page === 'entregas' && <Entregas {...nav} />}{page === 'riego' && <Riego {...nav} />}{page === 'cuadrillas' && <Cuadrillas />}{page === 'tareas' && <Tareas />}{page === 'mercado' && <Mercado />}{page === 'reportes' && <Reportes {...nav} />}
         {page === 'miembros' && <Miembros />}{page === 'plan' && <PlanPage />}{page === 'copias' && <Copias />}{page === 'cuenta' && <Cuenta />}
       </div>
       <footer className="foot"><LegalLinks /></footer>
-    </main><PicheFlotante /></div>
+    </main><PicheFlotante /><Recorrido /></div>
+}
+
+/** Mientras se mira la finca de ejemplo, siempre a la vista: qué es y cómo salir o borrarla. */
+function AvisoEjemplo() {
+  const ej = useEjemplo(), ask = useConfirm(), org = useAuth().org!
+  if (!ej.activo) return null
+  async function borrar() { if (await ask({ title: '¿Borrar la finca de ejemplo?', body: `Se borra solo el ejemplo de este equipo. Tus datos de ${org.name} no se tocan.`, ok: 'Borrar el ejemplo', danger: true })) { ej.borrar(); go('inicio') } }
+  return <div className="banner info ejemplo" role="status"><span><strong>Estás mirando la finca de ejemplo.</strong> <span className="small">Son datos inventados para que veas cómo queda la app. Podés tocar todo: nada se guarda en tu cuenta ni se mezcla con lo tuyo.</span></span>
+    <div className="quick"><button className="btn small primary" onClick={() => { ej.salir(); go('inicio') }}>Volver a mis datos</button><button className="btn small ghost" onClick={() => void borrar()}>Borrar el ejemplo</button></div></div>
 }
 
 /** Invitación a otra empresa cuando ya tenés una: se acepta sin perder la actual. */
