@@ -4,7 +4,7 @@ import { fincaDeEjemplo, NOMBRE_FINCA_EJEMPLO } from '../src/domain/ejemplos'
 import { avisosDeHoy, estadoFincas, resumenTemporada, type DatosInicio } from '../src/domain/inicio'
 import { derivedId, uuidv7 } from '../src/lib/ids'
 import { Store } from '../src/db/store'
-import { PASOS_RECORRIDO, marcarRecorridoVisto, recorridoVisto } from '../src/app/recorrido'
+import { PASOS_RECORRIDO, marcarRecorridoVisto, recorridoVisto } from '../src/app/pasosRecorrido'
 
 const hoy = '2026-12-09'
 let n = 0

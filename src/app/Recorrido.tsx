@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useAuth } from './AuthProvider'
 import { useData, useEjemplo } from './DataProvider'
 import { go } from './router'
-import { PASOS_RECORRIDO, recorridoVisto, marcarRecorridoVisto } from './recorrido'
+import { PASOS_RECORRIDO, recorridoVisto, marcarRecorridoVisto } from './pasosRecorrido'
 import { Icon } from '../ui/icons'
 
 const EVENTO = 'fincapp:recorrido'
