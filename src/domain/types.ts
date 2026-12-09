@@ -16,7 +16,12 @@ export interface Producto { n: string; t: string; c: number; e: number; d: numbe
 /** `plaga`: plaga o enfermedad a la que apuntó esta aplicación (opcional; las curas viejas no la tienen). */
 export interface ItemCura { p: string; dosis: number; plaga?: string; car?: { n: string; c: number; e: number } }
 /** `cuadros`: por finca, los cuadros donde se aplicó. Si una finca no figura (o su lista está vacía), se curó la finca entera. Las curas viejas no lo tienen. */
-export interface Curacion { fecha: string; cu: string[]; items: ItemCura[]; nota: string; cuadros?: Record<string, string[]> }
+/** Condiciones del tiempo al aplicar (GlobalG.A.P. las pide por la deriva). `viento` en km/h; `dir`: de dónde viene (N, NE…); `temp` en °C; `hum`: humedad relativa en %; `cielo`: soleado, nublado… */
+export interface ClimaCura { viento?: number; dir?: string; temp?: number; hum?: number; cielo?: string }
+/** Datos del cuaderno de campo (BPA obligatorias de SENASA y GlobalG.A.P.). Todos opcionales: las curas viejas no los tienen.
+ *  `hora`: hora de inicio (HH:MM). `apl`: quién aplicó (nombre completo). `resp`: responsable técnico que decidió y autorizó (nombre y matrícula).
+ *  `receta`: número de receta agronómica (la piden algunas provincias). `maq`: máquina o equipo. `caldo`: volumen de caldo en litros por hectárea. */
+export interface Curacion { fecha: string; cu: string[]; items: ItemCura[]; nota: string; cuadros?: Record<string, string[]>; hora?: string; apl?: string; resp?: string; receta?: string; maq?: string; caldo?: number; clima?: ClimaCura }
 export interface Cosecha { cu: string; fecha: string; dest: Dest; n: number; kgBin: number; carencia: { motivo: string; libre: string } | null; cuadrilla?: string | null; cuadros?: string[] }   // cuadros: de dónde salió la fruta; vacío o ausente = toda la finca
 export interface Bin { cosecha_id: string; kg: number | null }
 export interface Riego { cu: string; fecha: string; horas: number; m3: number; mm: number }
