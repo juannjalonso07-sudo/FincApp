@@ -55,3 +55,17 @@ export type MetodoFert = 'fertirriego' | 'suelo' | 'foliar'
 /** Fertilización: como la cura (fincas `cu` y, por finca, `cuadros` elegidos), con el método, quién aplicó, el equipo y quién la indicó.
  *  `apl`, `maq`, `resp`, `hora`: opcionales; al corregir se mandan vacíos los que se borraron. */
 export interface Fertilizacion { fecha: string; cu: string[]; items: ItemFert[]; met: MetodoFert; nota: string; cuadros?: Record<string, string[]>; hora?: string; apl?: string; maq?: string; resp?: string }
+
+/** Trampa de monitoreo de la finca. `plaga`: clave de PLAGAS (src/domain/monitoreo.ts) o 'otra' con su nombre en `pn`.
+ *  `cuadro`: dónde está (opcional). `inst`: fecha en que se colocó (ISO). `umbral`: capturas por trampa por semana que el productor
+ *  usa para decidir (null = sin umbral). `capDias`: cuántos días dura la cápsula (lo dice el fabricante). `activa`: false = levantada. */
+export interface Trampa { n: string; finca_id: string; plaga: string; pn?: string; cuadro?: string | null; inst?: string; umbral?: number | null; capDias?: number | null; nota?: string; activa?: boolean }
+/** Lectura de una trampa: capturas desde la lectura anterior; `cap`/`piso`: se cambió la cápsula o el piso. `g`: copia de la trampa al momento de leer. */
+export interface LecturaTrampa { t: string; n: number; cap?: boolean; piso?: boolean; g?: { n: string; plaga: string; pn?: string; umbral: number | null } }
+export type OrganoObs = 'frutos' | 'brotes' | 'hojas' | 'racimos' | 'plantas'
+/** Observación en planta: de `rev` órganos revisados, `con` tenían la plaga o el daño. `cuadros`: dónde (vacío = toda la finca). */
+export interface ObsPlaga { plaga: string; pn?: string; org: OrganoObs; rev: number; con: number; cuadros?: string[] }
+/** Estado fenológico de un cultivo de la finca: `est` código de la escala, `et` copia del nombre. `cuadros` vacío = todos los de ese cultivo. */
+export interface FenFinca { esp: string; est: string; et: string; cuadros?: string[] }
+/** Monitoreo: una recorrida por una finca (`cu`). Puede tener lecturas de trampas, observaciones en planta y estado fenológico. */
+export interface Monitoreo { fecha: string; cu: string; lect?: LecturaTrampa[]; obs?: ObsPlaga[]; fen?: FenFinca[]; quien?: string; nota: string }
