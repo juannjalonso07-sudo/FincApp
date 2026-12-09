@@ -8,7 +8,10 @@ export function useRows<T>(entity: string): Row<T>[] {
   return useMemo(() => r.map((x) => ({ id: x.id, f: x.fields as unknown as T })), [r])
 }
 export const useFincas = () => useRows<Finca>('finca')
-export const useCuadros = () => useRows<Cuadro>('cuadro')
+/** Solo cuadros de cultivo: los elementos del plano (entrada, pasillo, bomba…) quedan afuera de curas, cosechas, riego y carencia. */
+export function useCuadros() { const r = useRows<Cuadro>('cuadro'); return useMemo(() => r.filter((c) => !c.f.tipo), [r]) }
+/** Todo lo que se dibuja en la grilla de la finca: cuadros y elementos del plano. Solo para la pantalla Fincas. */
+export const usePlano = () => useRows<Cuadro>('cuadro')
 export const useCuras = () => useRows<Curacion>('curacion')
 export const useCosechas = () => useRows<Cosecha>('cosecha')
 export const useRiegos = () => useRows<Riego>('riego')

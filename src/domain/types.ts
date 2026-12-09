@@ -8,7 +8,9 @@ export interface Finca { n: string; dest: Dest; cols: number; rows: number; ha?:
 /** `i`, `j`: columna y fila en la grilla (puede haber huecos). `nom`: nombre opcional que le pone el productor ("Lote del fondo").
  *  `cond`: sistema de conducción (espaldero, vaso…). `pie`: portainjerto. `viv`: vivero donde se compraron las plantas.
  *  `dh`, `dp`: marco de plantación en metros (entre hileras y entre plantas); `dens` = plantas por hectárea que salen de ahí. */
-export interface Cuadro { finca_id: string; i: number; j: number; nom?: string; ha: number; esp: string; var: string; anio: number; dens: number | null; estado: 'vacio' | 'joven' | 'produccion'; nota: string; cond?: string; pie?: string; viv?: string; dh?: number | null; dp?: number | null }
+/** Plano: `w`, `h` = casillas que ocupa en la grilla (1 si no está); `forma` = cómo se dibuja (ver FORMAS en cuadros.ts).
+ *  `tipo`: si está, NO es un cuadro de cultivo sino un elemento del plano (entrada, pasillo, bomba, pileta…): no cuenta para curas, cosechas, riego ni hectáreas. */
+export interface Cuadro { finca_id: string; i: number; j: number; w?: number; h?: number; forma?: string; tipo?: string; nom?: string; ha: number; esp: string; var: string; anio: number; dens: number | null; estado: 'vacio' | 'joven' | 'produccion'; nota: string; cond?: string; pie?: string; viv?: string; dh?: number | null; dp?: number | null }
 /** Producto fitosanitario del propio productor. La carencia sale de la ETIQUETA del producto. */
 /** `plaga`: para qué se usa normalmente (se propone al cargar la cura). `foto`: foto del envase o la etiqueta, achicada, como `data:image/jpeg;base64,…`; sin foto se muestra una imagen predeterminada. */
 export interface Producto { n: string; t: string; c: number; e: number; d: number; u: string; pr: number | null; plaga?: string; foto?: string }   // c: días carencia mercado interno · e: exportación

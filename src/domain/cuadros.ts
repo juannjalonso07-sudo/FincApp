@@ -2,7 +2,40 @@ import type { Cuadro } from './types'
 
 /** Reglas para armar la grilla de cuadros a gusto: no todas las fincas son un rectángulo de cuadros iguales. */
 type Pos = { i: number; j: number }
-type Q = { id: string; f: Pick<Cuadro, 'i' | 'j'> & Partial<Pick<Cuadro, 'nom'>> }
+/** Lugar en la grilla con su tamaño: `w` casillas de ancho y `h` de largo (1 si no se cargó). */
+type Area = Pos & { w?: number; h?: number }
+type Q = { id: string; f: Pick<Cuadro, 'i' | 'j'> & Partial<Pick<Cuadro, 'nom' | 'w' | 'h'>> }
+
+export const MAX_TAM = 6
+export const anchoDe = (a: { w?: number }) => Math.max(1, Math.min(MAX_TAM, Math.round(a.w ?? 1)))
+export const largoDe = (a: { h?: number }) => Math.max(1, Math.min(MAX_TAM, Math.round(a.h ?? 1)))
+/** Casillas que ocupa un cuadro o elemento. */
+export function casillas(a: Area): string[] { const out: string[] = []; for (let y = 0; y < largoDe(a); y++) for (let x = 0; x < anchoDe(a); x++) out.push(`${a.i + x},${a.j + y}`); return out }
+const ocupadas = (qs: Area[]) => new Set(qs.flatMap(casillas))
+/** ¿Entra un área de w×h en (i, j) sin salirse de la grilla ni pisar a otro? `sin`: el que se está moviendo o agrandando. */
+export function entra(qs: Q[], a: Area, cols: number, sin?: string): boolean {
+  if (a.i < 0 || a.j < 0 || a.i + anchoDe(a) > cols) return false
+  const usado = ocupadas(qs.filter((q) => q.id !== sin).map((q) => q.f))
+  return casillas(a).every((k) => !usado.has(k))
+}
+/** Primer lugar libre (por filas) donde entra un área de w×h. */
+export function lugarPara(qs: Q[], w: number, h: number, cols: number): Pos {
+  const ww = Math.min(w, cols)
+  for (let k = 0; ; k++) { const p = { i: k % cols, j: Math.floor(k / cols) }; if (entra(qs, { ...p, w: ww, h }, cols)) return p }
+}
+
+/** Elementos del plano que no son cultivo: se dibujan en la grilla pero no cuentan como cuadros (ni curas, ni cosechas, ni hectáreas). */
+export const ELEMENTOS = { entrada: 'Entrada', pasillo: 'Pasillo o callejón', bomba: 'Bomba de agua', pileta: 'Pileta de riego', acequia: 'Acequia', cortina: 'Cortina de álamos', galpon: 'Galpón', casa: 'Casa', otro: 'Otro' } as const
+export type TipoElemento = keyof typeof ELEMENTOS
+/** Ícono de cada elemento (de src/ui/icons.tsx). */
+export const ICONO_ELEMENTO: Record<TipoElemento, string> = { entrada: 'porton', pasillo: 'mapa', bomba: 'pozo', pileta: 'represa', acequia: 'riego', cortina: 'fincas', galpon: 'galpon', casa: 'casa', otro: 'otro' }
+/** Tamaño con el que se agrega cada elemento: los largos ocupan toda la fila. */
+export const tamanoInicial = (t: TipoElemento, cols: number) => (['pasillo', 'acequia', 'cortina'].includes(t) ? { w: Math.min(cols, MAX_TAM), h: 1 } : { w: 1, h: 1 })
+export const esCultivo = (c: { tipo?: string }) => !c.tipo
+
+/** Formas para que el plano se parezca a la finca real: rectangular, con una esquina cortada o redondeada. */
+export const FORMAS = { rect: 'Rectangular', 'corte-ia': 'Esquina cortada ◸', 'corte-da': 'Esquina cortada ◹', 'corte-ib': 'Esquina cortada ◺', 'corte-db': 'Esquina cortada ◿', redonda: 'Redondeada' } as const
+export type Forma = keyof typeof FORMAS
 
 export const MAX_CUADROS = 300
 export const MAX_COLS = 12
@@ -14,27 +47,37 @@ export const nroCuadro = (c: Pos, cols: number) => c.j * cols + c.i + 1
 export const etiquetaCuadro = (c: Pos & { nom?: string }, cols: number) => (c.nom?.trim() ? c.nom.trim() : `Cuadro ${nroCuadro(c, cols)}`)
 
 /** `n` lugares para cuadros nuevos: primero los huecos que quedaron, después filas nuevas abajo. */
-export function lugaresLibres(ocupados: Pos[], cols: number, n: number): Pos[] {
-  const usado = new Set(ocupados.map((p) => `${p.i},${p.j}`)), out: Pos[] = []
+export function lugaresLibres(ocupados: Area[], cols: number, n: number): Pos[] {
+  const usado = ocupadas(ocupados), out: Pos[] = []
   for (let k = 0; out.length < n; k++) { const p = { i: k % cols, j: Math.floor(k / cols) }; if (!usado.has(`${p.i},${p.j}`)) out.push(p) }
   return out
 }
 
 /** Filas que hacen falta para mostrar todos los cuadros. */
-export const filasNecesarias = (qs: Pos[]) => qs.reduce((m, p) => Math.max(m, p.j + 1), 0)
+export const filasNecesarias = (qs: Area[]) => qs.reduce((m, p) => Math.max(m, p.j + largoDe(p)), 0)
 
 /** Cambia cuántos cuadros entran por fila: los reacomoda en el mismo orden y cierra los huecos. */
-export function reacomodar(qs: Q[], cols: number): { id: string; i: number; j: number }[] {
-  return [...qs].sort((a, b) => a.f.j - b.f.j || a.f.i - b.f.i).map((q, k) => ({ id: q.id, i: k % cols, j: Math.floor(k / cols) }))
+/** Los más anchos que la fila nueva se achican para entrar (`w`). */
+export function reacomodar(qs: Q[], cols: number): { id: string; i: number; j: number; w?: number }[] {
+  const puestos: Q[] = [], out: { id: string; i: number; j: number; w?: number }[] = []
+  for (const q of [...qs].sort((a, b) => a.f.j - b.f.j || a.f.i - b.f.i)) {
+    const w = Math.min(anchoDe(q.f), cols), p = lugarPara(puestos, w, largoDe(q.f), cols)
+    puestos.push({ id: q.id, f: { ...p, w, h: largoDe(q.f) } }); out.push({ id: q.id, ...p, ...(w !== anchoDe(q.f) ? { w } : {}) })
+  }
+  return out
 }
 
 /** Mueve un cuadro un lugar. Si ahí hay otro, se intercambian. No sale de la grilla por izquierda, derecha ni arriba; hacia abajo agrega una fila. */
 export function mover(qs: Q[], id: string, di: number, dj: number, cols: number): { id: string; i: number; j: number }[] {
   const q = qs.find((x) => x.id === id); if (!q) return []
-  const i = q.f.i + di, j = q.f.j + dj
-  if (i < 0 || i >= cols || j < 0) return []
-  const otro = qs.find((x) => x.f.i === i && x.f.j === j)
-  return [{ id, i, j }, ...(otro ? [{ id: otro.id, i: q.f.i, j: q.f.j }] : [])]
+  const i = q.f.i + di, j = q.f.j + dj, a = { i, j, w: anchoDe(q.f), h: largoDe(q.f) }
+  if (i < 0 || i + a.w > cols || j < 0) return []
+  if (entra(qs, a, cols, id)) return [{ id, i, j }]
+  // Si hay otro cuadro del mismo tamaño justo ahí, se intercambian.
+  const otro = qs.find((x) => x.id !== id && x.f.i === i && x.f.j === j && anchoDe(x.f) === a.w && largoDe(x.f) === a.h)
+  if (!otro) return []
+  const resto = qs.filter((x) => x.id !== id && x.id !== otro.id)
+  return entra(resto, a, cols) && entra(resto, { ...q.f }, cols) ? [{ id, i, j }, { id: otro.id, i: q.f.i, j: q.f.j }] : []
 }
 
 /** Valida el alta de varios cuadros juntos ("Añadir 15 cuadros de ciruela"). */
@@ -72,4 +115,13 @@ export function asignarPlantas(cols: number, rows: number, plantas: PlantaAlta[]
     out.push({ i, j, esp: plantas[p].esp, var: plantas[p].var.trim() }); usados++
   }
   return out
+}
+
+/** Cambiar el tamaño de un cuadro o elemento: devuelve un error para mostrar, o null si entra. */
+export function validarTamano(qs: Q[], id: string, w: number, h: number, cols: number): string | null {
+  const q = qs.find((x) => x.id === id); if (!q) return 'Ese cuadro ya no está.'
+  if (!Number.isInteger(w) || !Number.isInteger(h) || w < 1 || h < 1 || w > MAX_TAM || h > MAX_TAM) return `El tamaño va de 1 a ${MAX_TAM} casillas.`
+  if (q.f.i + w > cols) return `No entra: la grilla tiene ${cols} casillas por fila. Movelo a la izquierda o agregá casillas por fila en “Organizar cuadros”.`
+  if (!entra(qs, { i: q.f.i, j: q.f.j, w, h }, cols, id)) return 'Choca con otro cuadro. Movelo o achicá el de al lado primero.'
+  return null
 }

@@ -25,13 +25,16 @@ export interface Item { entity: string; id: string; fields: Record<string, unkno
 export function fincaDeEjemplo(hoy: string, id: () => string): Item[] {
   const fincaId = id(), out: Item[] = [], add = (entity: string, fields: Record<string, unknown>, i = id()) => { out.push({ entity, id: i, fields }); return i }
   const geo: [number, number][] = [[-33.5772, -69.0331], [-33.5772, -69.0305], [-33.5794, -69.0305], [-33.5794, -69.0331]]
-  add('finca', { n: NOMBRE_FINCA_EJEMPLO, dest: 'exportacion', cols: 3, rows: 2, ha: 6, geo,
+  add('finca', { n: NOMBRE_FINCA_EJEMPLO, dest: 'exportacion', cols: 3, rows: 4, ha: 6, geo,
     lug: [{ id: id(), t: 'casa', n: 'Casa', p: [-33.5774, -69.0328] }, { id: id(), t: 'pozo', n: 'Pozo', p: [-33.5792, -69.0307] }] }, fincaId)
   const base = { finca_id: fincaId, ha: 1, nota: '', viv: 'Vivero Los Andes', dh: 4.5, dp: 2.5, dens: 889 }
   const durazno = { ...base, esp: 'durazno', estado: 'produccion', anio: 2016, cond: 'Tatura (en V)', pie: 'Nemaguard' }
   const ciruela = { ...base, esp: 'ciruela', estado: 'produccion', anio: 2014, cond: 'Vaso', pie: 'Mariana 2624' }
   const d = [add('cuadro', { ...durazno, i: 0, j: 0, var: 'Elegant Lady' }), add('cuadro', { ...durazno, i: 1, j: 0, var: 'Elegant Lady' }), add('cuadro', { ...durazno, i: 2, j: 0, var: 'Pavía Catherina', nom: 'Lote del fondo' })]
   const c = [add('cuadro', { ...ciruela, i: 0, j: 1, var: 'D’Agen' }), add('cuadro', { ...ciruela, i: 1, j: 1, var: 'Santa Rosa' })]
+  // Plano: callejón entre los cuadros y el fondo, con la pileta de riego, la bomba y la entrada (no son cuadros de cultivo).
+  const elem = (tipo: string, i: number, j: number, w = 1, nom = '') => add('cuadro', { finca_id: fincaId, i, j, w, h: 1, tipo, nom, ha: 0, esp: '', var: '', anio: 2016, dens: null, estado: 'vacio', nota: '' })
+  elem('pasillo', 0, 2, 3, 'Callejón principal'); elem('pileta', 0, 3, 1, 'Pileta de riego'); elem('bomba', 1, 3); elem('entrada', 2, 3, 1, 'Tranquera')
   add('cuadro', { ...base, esp: 'cereza', estado: 'joven', anio: 2024, var: 'Lapins', cond: 'Multieje (KGB / UFO)', pie: 'Gisela 6', i: 2, j: 1, nota: 'Recién plantado: todavía no produce.' })
 
   const prod: Record<string, string> = {}

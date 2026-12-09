@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { fruitSvg } from '../domain/fruit'
 import { ESP } from '../domain/catalog'
-import { etiquetaCuadro, nroCuadro } from '../domain/cuadros'
+import { anchoDe, etiquetaCuadro, largoDe, nroCuadro } from '../domain/cuadros'
 import type { Cuadro } from '../domain/types'
 
 export const Fruit = ({ esp, px = 20 }: { esp: string; px?: number }) => <span className="fruit" dangerouslySetInnerHTML={{ __html: fruitSvg(esp, px) }} />
@@ -26,8 +26,8 @@ export function CuadroPicker({ cuadros, cols, sel, onChange, enCarencia, titulo 
     {abierto && <><p className="muted small">Tocá los cuadros. {sel.length ? `Elegiste ${sel.length} de ${cuadros.length}.` : 'Si no elegís ninguno, cuenta como toda la finca.'}{enCarencia?.length ? ' Los de borde ámbar siguen en carencia.' : ''}</p>
       <div className="grid" role="group" aria-label={titulo} style={{ gridTemplateColumns: `repeat(${cols}, minmax(48px, 1fr))` }}>
         {orden.map((c) => { const on = sel.includes(c.id), car = enCarencia?.includes(c.id)
-          return <button type="button" key={c.id} className={`cell ${on ? 'on' : ''} ${car ? 'car' : ''}`} aria-pressed={on}
-            style={{ gridColumn: c.f.i + 1, gridRow: c.f.j + 1, background: `color-mix(in srgb, ${(ESP[c.f.esp] ?? ESP.otro).c} ${on ? 55 : 22}%, var(--surface))` }}
+          return <button type="button" key={c.id} className={`cell ${on ? 'on' : ''} ${car ? 'car' : ''} ${c.f.forma && c.f.forma !== 'rect' ? `forma-${c.f.forma}` : ''}`} aria-pressed={on}
+            style={{ gridColumn: `${c.f.i + 1} / span ${Math.min(anchoDe(c.f), cols)}`, gridRow: `${c.f.j + 1} / span ${largoDe(c.f)}`, background: `color-mix(in srgb, ${(ESP[c.f.esp] ?? ESP.otro).c} ${on ? 55 : 22}%, var(--surface))` }}
             aria-label={`${etiquetaCuadro(c.f, cols)}, ${ESP[c.f.esp]?.n ?? 'sin cultivo'} ${c.f.var}${car ? ', en carencia' : ''}`}
             onClick={() => onChange(on ? sel.filter((x) => x !== c.id) : [...sel, c.id])}><CeldaCuadro c={c.f} cols={cols} /></button> })}</div>
       <div className="quick"><button type="button" className="btn small ghost" onClick={() => onChange(orden.map((c) => c.id))}>Elegir todos</button>{sel.length > 0 && <button type="button" className="btn small ghost" onClick={() => onChange([])}>Limpiar</button>}</div></>}
