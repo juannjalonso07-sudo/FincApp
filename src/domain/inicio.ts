@@ -34,7 +34,7 @@ export function avisosDeHoy(d: DatosInicio): Aviso[] {
   const atrasadas = abiertas.filter((t) => t.f.fecha < hoy), deHoy = abiertas.filter((t) => t.f.fecha === hoy)
   if (atrasadas.length) out.push({ k: 'warn', icono: 'tareas', ir: 'tareas', t: pl(atrasadas.length, 'tarea atrasada', 'tareas atrasadas'), s: atrasadas.slice(0, 2).map((t) => t.f.t).join(' · ') + (atrasadas.length > 2 ? '…' : '') })
   if (deHoy.length > 2) out.push({ k: 'info', icono: 'tareas', ir: 'tareas', t: `${deHoy.length} tareas para hoy`, s: deHoy.slice(0, 2).map((t) => t.f.t).join(' · ') + '…' })
-  else for (const t of deHoy) out.push({ k: 'info', icono: 'tareas', ir: 'tareas', t: t.f.t, s: t.f.cu ? `Tarea de hoy · ${nombreDe(d, t.f.cu)}` : 'Tarea de hoy' })
+  else for (const t of deHoy) out.push({ k: 'info', icono: 'tareas', ir: 'tareas', t: t.f.t, s: ['Tarea de hoy', t.f.cu ? nombreDe(d, t.f.cu) : '', t.f.resp?.n ? `a cargo de ${t.f.resp.n}` : ''].filter(Boolean).join(' · ') })
 
   for (const t of turnosDelDia(d.turnos, hoy)) out.push({ k: 'info', icono: 'riego', ir: 'riego', fincaId: t.f.cu, t: `Riego de ${fmtHora(t.ini)} a ${fmtHora(t.fin)} en ${nombreDe(d, t.f.cu)}`, s: t.f.resp ? `A cargo de ${t.f.resp}` : 'Turno de riego de hoy' })
 

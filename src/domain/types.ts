@@ -35,7 +35,11 @@ export interface Bin { cosecha_id: string; kg: number | null }
 /** `cuadros`: los regados (vacío o ausente = toda la finca). `det`: m³ de cada cuadro. `m3ha`: m³ por hectárea.
  *  `met`: con qué sistema se calculó ('manual' = el agua se midió y se cargó a mano). Los riegos viejos solo tienen cu/fecha/horas/m3/mm. */
 export interface Riego { cu: string; fecha: string; horas: number; m3: number; mm: number; cuadros?: string[]; det?: Record<string, number>; m3ha?: number; met?: string }
-export interface Tarea { t: string; cu: string | null; fecha: string; hecha: boolean }
+/** Alguien a cargo de una tarea. `u`: id de usuario si es del equipo (tiene cuenta); sin `u`, es un nombre suelto (p. ej. alguien de la cuadrilla). */
+export interface Responsable { u?: string; n: string }
+/** Tarea. `cu`: finca (o null). `cuadros`: cuadros de esa finca (vacío o ausente = toda la finca). `resp`: a cargo. `asig`: id de quien la asignó.
+ *  `foto`: como en Producto (data URL achicada, null = se quitó). `nota`: detalle. */
+export interface Tarea { t: string; cu: string | null; fecha: string; hecha: boolean; cuadros?: string[]; resp?: Responsable | null; asig?: string; foto?: string | null; nota?: string }
 export interface Precio { esp: string; zona: string; dest: Dest; moneda: 'ARS' | 'USD'; p: number; fecha: string; temp: string }
 
 /** Turno de riego semanal: qué finca, qué días (0 = domingo), a qué hora y cuántas horas. */
