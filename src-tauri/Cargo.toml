@@ -14,3 +14,8 @@ tauri = { version = "2", features = [] }
 opt-level = "s"
 lto = true
 strip = true
+
+# Solo Windows: para borrar el service worker y la caché que dejaban versiones anteriores (ver src/main.rs).
+[target.'cfg(windows)'.dependencies]
+webview2-com = "0.39"
+windows = "0.62"

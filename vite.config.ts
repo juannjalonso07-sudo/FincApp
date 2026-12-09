@@ -14,9 +14,9 @@ export default defineConfig({
   plugins: [
     react(),
     VitePWA({
-      // En las apps instaladas (Windows y Android) los archivos ya vienen adentro: el service worker no hace falta y,
-      // si queda uno viejo de una versión anterior, sigue mostrando la app vieja. selfDestroying lo borra junto con su caché.
-      selfDestroying: nativo,
+      // En las apps instaladas (Windows y Android) los archivos ya vienen adentro: sin service worker.
+      // El que dejaron versiones viejas de Windows lo borra la app al abrir (src-tauri/src/main.rs).
+      disable: nativo,
       registerType: 'autoUpdate',
       manifest: {
         name: 'FincApp', short_name: 'FincApp', description: 'Cuaderno de campo para productores', lang: 'es',
