@@ -1,16 +1,22 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
+import { readFileSync } from 'node:fs'
 
 // FINCAPP_NATIVO=1: build para la app de Android (Capacitor). Sin service worker ni página de descarga: los archivos ya vienen en el instalador.
 const nativo = process.env.FINCAPP_NATIVO === '1'
+// Versión visible en Cuenta: la de package.json + fecha y hora del build (hora argentina), para saber qué versión está instalada.
+const version = `${JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version} · ${new Date().toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}`
 
 export default defineConfig({
+  define: { __APP_VERSION__: JSON.stringify(version) },
   base: process.env.VITE_BASE ?? '/',   // GitHub Pages de proyecto: '/<repo>/'
   plugins: [
     react(),
     VitePWA({
-      disable: nativo,
+      // En las apps instaladas (Windows y Android) los archivos ya vienen adentro: el service worker no hace falta y,
+      // si queda uno viejo de una versión anterior, sigue mostrando la app vieja. selfDestroying lo borra junto con su caché.
+      selfDestroying: nativo,
       registerType: 'autoUpdate',
       manifest: {
         name: 'FincApp', short_name: 'FincApp', description: 'Cuaderno de campo para productores', lang: 'es',

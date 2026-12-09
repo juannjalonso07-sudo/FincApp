@@ -109,5 +109,6 @@ export function Cuenta() {
       <p><a href={href('legal', { d: 'privacidad' })}>Política de privacidad</a> · <a href={href('legal', { d: 'terminos' })}>Términos</a></p></section>
     {cloud && <section className="card danger-zone"><h2>Borrar mi cuenta</h2><p className="muted">Borra tu usuario y tus empresas donde no hay otras personas. Si sos el único Dueño de una empresa con equipo, primero pasá la titularidad.</p>
       <div className="inline"><input value={conf} onChange={(e) => setConf(e.target.value)} placeholder="Escribí BORRAR" aria-label="Confirmación" /><button className="btn danger" disabled={busy} onClick={() => void borrar()}>Borrar mi cuenta</button></div></section>}
-    {msg && <p className={msg.ok ? 'note ok' : 'err'} role="status">{msg.t}</p>}</div>
+    {msg && <p className={msg.ok ? 'note ok' : 'err'} role="status">{msg.t}</p>}
+    <p className="note">Versión {__APP_VERSION__}</p></div>
 }
