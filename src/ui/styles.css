@@ -484,3 +484,16 @@ li.editando{background:var(--info-soft);border-radius:var(--r-sm)}
 .datos-finca>summary{cursor:pointer;display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2);min-height:42px;list-style-position:inside}
 .datos-grid{display:grid;gap:var(--s3);margin-top:var(--s3)}
 .coord{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2);min-height:42px;font-variant-numeric:tabular-nums}
+/* Alta de finca: año, conducción y marco de cada cultivo */
+.planta-alta .pa-mas{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:var(--s2) var(--s3);align-items:end}
+.planta-alta .pa-mas>p{grid-column:1/-1;margin:0}
+/* Lista "Datos de los cuadros" */
+.dq-lista{display:grid;gap:var(--s2);margin-top:var(--s3)}
+.dq-fila{display:grid;grid-template-columns:auto 1fr auto;gap:var(--s3);align-items:center;padding:var(--s2) var(--s3);border:1px solid var(--line);border-radius:var(--r-md);background:var(--surface)}
+.dq-fila.on{border-color:var(--primary,var(--ok));box-shadow:0 0 0 2px var(--ok-soft)}
+.dq-txt{display:grid;gap:2px;min-width:0}.dq-txt small{overflow-wrap:anywhere}
+.dq-falta{color:var(--warn)}
+.datos-finca>summary{list-style:none}.datos-finca>summary::-webkit-details-marker{display:none}
+.datos-finca>summary::before{content:"";width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(-45deg);transition:transform var(--d2) var(--ease);margin:0 4px 0 2px;flex:none}
+.datos-finca[open]>summary::before{transform:rotate(45deg)}
+@media (prefers-reduced-motion:reduce){.datos-finca>summary::before{transition:none}}

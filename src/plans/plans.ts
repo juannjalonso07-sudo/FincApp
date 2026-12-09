@@ -17,4 +17,6 @@ export const can = {
   manageMembers: (r: Role) => r === 'owner',
   manageBilling: (r: Role) => r === 'owner',
   loadOperations: (_r: Role) => true,
+  /** "Cómo está plantado" el cuadro: conducción, pie, vivero, marco, plantas/ha, hileras y tipo de plantación (manager_fields en entity_types). Cultivo, año, superficie, nombre y plano siguen siendo del Dueño. */
+  editCuadroDatos: (_r: Role) => true,
 }
