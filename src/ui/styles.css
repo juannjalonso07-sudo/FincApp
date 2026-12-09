@@ -63,6 +63,7 @@ details.card[open]>summary::after{transform:rotate(225deg)}
 details.card[open]>summary{margin-bottom:var(--s3)}
 .upsell{border-style:dashed;background:linear-gradient(135deg,var(--accent-soft),transparent 60%),var(--surface)}
 .banner{display:block;border:1px solid color-mix(in srgb,var(--warn) 45%,transparent);border-left:4px solid var(--warn);border-radius:var(--r-sm);padding:var(--s3) var(--s4);margin-bottom:var(--s3);background:var(--warn-soft);animation:slide-in var(--d3) var(--ease)}
+.banner.info{border-color:color-mix(in srgb,var(--info) 45%,transparent);border-left-color:var(--info);background:var(--info-soft)}
 .banner.warn{border-color:color-mix(in srgb,var(--warn) 45%,transparent);border-left-color:var(--warn)}
 .note{padding:var(--s3) var(--s4);border:1px solid var(--line);border-radius:var(--r-sm);background:var(--surface2)}
 .note.ok{color:var(--ok);background:var(--ok-soft);border-color:transparent}.note.warn{border-color:transparent;background:var(--warn-soft)}
