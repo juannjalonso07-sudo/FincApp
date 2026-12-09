@@ -443,3 +443,9 @@ li.editando{background:var(--info-soft);border-radius:var(--r-sm)}
 .banner.ejemplo>span{flex:1 1 280px}.banner.ejemplo .quick{margin:0}
 @media (max-width:720px){.tour{left:12px;right:12px;width:auto;margin:0;bottom:calc(150px + var(--sab));padding:var(--s3) var(--s4)}}
 @media (prefers-reduced-motion:reduce){.tour,.tour-foco{animation:none}}
+/* Finca nueva: variedad y cuadros de cada cultivo elegido */
+.plantas-alta{display:grid;gap:var(--s2);margin:0 0 var(--s3)}
+.planta-alta{display:grid;grid-template-columns:minmax(120px,160px) 1fr 96px auto;gap:var(--s2) var(--s3);align-items:end;padding:var(--s2) var(--s3);border:1px solid var(--line);border-radius:var(--r-md);background:var(--surface2);animation:pop var(--d2) var(--ease-spring) both}
+.planta-alta .field{margin:0}.planta-alta .pa-n{display:flex;align-items:center;gap:6px;min-height:44px}
+.planta-alta .pa-acc{display:flex;gap:var(--s3);align-items:center;min-height:44px;white-space:nowrap}
+@media (max-width:720px){.planta-alta{grid-template-columns:1fr 84px}.planta-alta .pa-n,.planta-alta .pa-acc{grid-column:1/-1;min-height:0}}

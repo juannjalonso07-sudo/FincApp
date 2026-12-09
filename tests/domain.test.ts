@@ -258,3 +258,24 @@ describe('productos propios con foto', () => {
     const i = t[0].cols.indexOf('Plaga'); expect(i).toBeGreaterThan(-1); expect(t[0].filas[0][i]).toBe('Carpocapsa')
   })
 })
+
+import { repartirCuadros, validarReparto, asignarPlantas } from '../src/domain/cuadros'
+describe('finca nueva con varios cultivos', () => {
+  it('reparte parejo y respeta los números fijos', () => {
+    expect(repartirCuadros(9, [null, null])).toEqual([5, 4])
+    expect(repartirCuadros(9, [2, null, null])).toEqual([2, 4, 3])
+    expect(repartirCuadros(9, [null])).toEqual([9])
+  })
+  it('avisa si no cierra con el total', () => {
+    expect(validarReparto(9, [])).toMatch(/al menos un cultivo/)
+    expect(validarReparto(9, [{ esp: 'durazno', var: '', n: 6 }, { esp: 'pera', var: '', n: 6 }])).toMatch(/suman 12/)
+    expect(validarReparto(9, [{ esp: 'durazno', var: '', n: 9 }, { esp: 'pera', var: '', n: null }])).toMatch(/al menos 1/)
+    expect(validarReparto(9, [{ esp: 'durazno', var: 'Elegant Lady', n: 3 }, { esp: 'pera', var: '', n: null }])).toBeNull()
+  })
+  it('asigna cultivo y variedad por filas, juntos', () => {
+    const a = asignarPlantas(3, 2, [{ esp: 'durazno', var: ' Elegant Lady ', n: 4 }, { esp: 'ciruela', var: '', n: null }])
+    expect(a.map((x) => x.esp)).toEqual(['durazno', 'durazno', 'durazno', 'durazno', 'ciruela', 'ciruela'])
+    expect(a[0]).toEqual({ i: 0, j: 0, esp: 'durazno', var: 'Elegant Lady' })
+    expect(a[4]).toMatchObject({ i: 1, j: 1 })
+  })
+})
