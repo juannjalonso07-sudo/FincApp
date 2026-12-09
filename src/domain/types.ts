@@ -37,7 +37,11 @@ export interface Bin { cosecha_id: string; kg: number | null }
 /** `cuadros`: los regados (vacío o ausente = toda la finca). `det`: m³ de cada cuadro. `m3ha`: m³ por hectárea.
  *  `met`: con qué sistema se calculó ('manual' = el agua se midió y se cargó a mano). Los riegos viejos solo tienen cu/fecha/horas/m3/mm. */
 export interface Riego { cu: string; fecha: string; horas: number; m3: number; mm: number; cuadros?: string[]; det?: Record<string, number>; m3ha?: number; met?: string }
-export interface Tarea { t: string; cu: string | null; fecha: string; hecha: boolean }
+/** Alguien a cargo de una tarea. `u`: id de usuario si es del equipo (tiene cuenta); sin `u`, es un nombre suelto (p. ej. alguien de la cuadrilla). */
+export interface Responsable { u?: string; n: string }
+/** Tarea. `cu`: finca (o null). `cuadros`: cuadros de esa finca (vacío o ausente = toda la finca). `resp`: a cargo. `asig`: id de quien la asignó.
+ *  `foto`: como en Producto (data URL achicada, null = se quitó). `nota`: detalle. */
+export interface Tarea { t: string; cu: string | null; fecha: string; hecha: boolean; cuadros?: string[]; resp?: Responsable | null; asig?: string; foto?: string | null; nota?: string }
 export interface Precio { esp: string; zona: string; dest: Dest; moneda: 'ARS' | 'USD'; p: number; fecha: string; temp: string }
 
 /** Turno de riego semanal: qué finca, qué días (0 = domingo), a qué hora y cuántas horas. */
@@ -64,3 +68,16 @@ export interface Fertilizacion { fecha: string; cu: string[]; items: ItemFert[];
 export type CatGasto = 'agroquimicos' | 'fertilizantes' | 'mano_obra' | 'riego' | 'combustible' | 'maquinaria' | 'flete' | 'servicios' | 'impuestos' | 'otros'
 /** Gasto cargado a mano. `cu`: finca. `cuadros`: a qué cuadros va; vacío o ausente = toda la finca (se reparte por hectárea). `monto`: total del gasto. */
 export interface Gasto { fecha: string; cu: string; cuadros?: string[]; cat: CatGasto; desc: string; monto: number; moneda: Moneda; nota?: string }
+/** Trampa de monitoreo de la finca. `plaga`: clave de PLAGAS (src/domain/monitoreo.ts) o 'otra' con su nombre en `pn`.
+ *  `cuadro`: dónde está (opcional). `inst`: fecha en que se colocó (ISO). `umbral`: capturas por trampa por semana que el productor
+ *  usa para decidir (null = sin umbral). `capDias`: cuántos días dura la cápsula (lo dice el fabricante). `activa`: false = levantada. */
+export interface Trampa { n: string; finca_id: string; plaga: string; pn?: string; cuadro?: string | null; inst?: string; umbral?: number | null; capDias?: number | null; nota?: string; activa?: boolean }
+/** Lectura de una trampa: capturas desde la lectura anterior; `cap`/`piso`: se cambió la cápsula o el piso. `g`: copia de la trampa al momento de leer. */
+export interface LecturaTrampa { t: string; n: number; cap?: boolean; piso?: boolean; g?: { n: string; plaga: string; pn?: string; umbral: number | null } }
+export type OrganoObs = 'frutos' | 'brotes' | 'hojas' | 'racimos' | 'plantas'
+/** Observación en planta: de `rev` órganos revisados, `con` tenían la plaga o el daño. `cuadros`: dónde (vacío = toda la finca). */
+export interface ObsPlaga { plaga: string; pn?: string; org: OrganoObs; rev: number; con: number; cuadros?: string[] }
+/** Estado fenológico de un cultivo de la finca: `est` código de la escala, `et` copia del nombre. `cuadros` vacío = todos los de ese cultivo. */
+export interface FenFinca { esp: string; est: string; et: string; cuadros?: string[] }
+/** Monitoreo: una recorrida por una finca (`cu`). Puede tener lecturas de trampas, observaciones en planta y estado fenológico. */
+export interface Monitoreo { fecha: string; cu: string; lect?: LecturaTrampa[]; obs?: ObsPlaga[]; fen?: FenFinca[]; quien?: string; nota: string }

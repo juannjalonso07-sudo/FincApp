@@ -9,6 +9,8 @@ const here = dirname(fileURLToPath(import.meta.url))
 export async function emptyDb() {
   const db = new PGlite()
   await db.exec(`create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;`)
+  // auth.users como en Supabase (solo las columnas que usa FincApp); la app no tiene permisos sobre ella.
+  await db.exec(`create schema auth; create table auth.users (id uuid primary key, email varchar(255), raw_user_meta_data jsonb); revoke all on schema auth from public;`)
   return db
 }
 

@@ -56,6 +56,16 @@ describe('roles Dueño / Encargado', () => {
     const r = await push(U3, orgA, [{ op: 'c2', entity: 'finca', id: id(21), hlc: H(3), set: { n: 'X' } }])
     expect(r.rejected[0].reason).toBe('role_forbidden')
   })
+  it('el Encargado completa cómo está plantado el cuadro, pero no cambia el cultivo, año, superficie, nombre ni plano', async () => {
+    const q = id(22)
+    expect((await push(U1, orgA, [{ op: 'q0', entity: 'cuadro', id: q, hlc: H(3), set: { esp: 'durazno', var: '' } }])).applied).toEqual(['q0'])
+    const ok = await push(U3, orgA, [{ op: 'q1', entity: 'cuadro', id: q, hlc: H(4), set: { var: 'Elegant Lady', cond: 'Vaso', pie: 'GF 677', viv: 'X', dh: 4, dp: 2, dens: 1250, hil: 40, tplan: 'Tradicional', estado: 'produccion', nota: '' } }])
+    expect(ok.applied).toEqual(['q1'])
+    for (const set of [{ esp: 'pera' }, { anio: 2015 }, { ha: 2 }, { nom: 'Otro' }, { w: 2 }, { i: 3 }, { tipo: 'casa' }, { finca_id: id(99) }]) {
+      const r = await push(U3, orgA, [{ op: 'q2', entity: 'cuadro', id: q, hlc: H(5), set }])
+      expect(r.rejected[0]?.reason).toBe('role_forbidden')
+    }
+  })
   it('el Encargado NO puede invitar ni cambiar el nombre de la empresa', async () => {
     await expect(asUser(db, U3, `select create_invite($1::uuid,'a@b.c')`, [orgA])).rejects.toThrow(/forbidden/)
     const r = await asUser(db, U3, `update organizations set name='Nueva' where id=$1 returning id`, [orgA])

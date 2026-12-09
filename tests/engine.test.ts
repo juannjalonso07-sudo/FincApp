@@ -220,6 +220,16 @@ describe('operación, cobro y legal (antes migración 0004, hoy en el baseline)'
       { op: 'g3', entity: 'gasto', id, hlc: hl(), del: true }])])).rows[0] as any
     expect(r.r.applied).toEqual(['g1', 'g2', 'g3'])
   })
+  it('trampas y monitoreos son tipos válidos y el Encargado los carga, corrige y anula', async () => {
+    const t = uuidv7(), m = uuidv7()
+    const r = (await asUser(db, MGR, `select sync_push('${org}', $1::jsonb) r`, [JSON.stringify([
+      { op: 'm1', entity: 'trampa', id: t, hlc: hl(), set: { n: 'T1', finca_id: 'x', plaga: 'carpocapsa', umbral: 3, activa: true } },
+      { op: 'm2', entity: 'monitoreo', id: m, hlc: hl(), set: { fecha: '2026-12-09', cu: 'x', lect: [{ t, n: 4 }], obs: [], fen: [{ esp: 'manzana', est: 'H', et: 'H · Fruto cuajado' }], nota: '' } },
+      { op: 'm3', entity: 'monitoreo', id: m, hlc: hl(), set: { lect: [{ t, n: 5 }] } },
+      { op: 'm4', entity: 'monitoreo', id: m, hlc: hl(), del: true },
+      { op: 'm5', entity: 'trampa', id: t, hlc: hl(), del: true }])])).rows[0] as any
+    expect(r.r.applied).toEqual(['m1', 'm2', 'm3', 'm4', 'm5'])
+  })
   it('suscripción autorizada pasa la empresa a Pro; cancelada conserva hasta fin del período; nadie más puede llamarla', async () => {
     await db.query(`insert into subscriptions(org_id, provider_id, created_by) values ('${org}', 'mp-1', '${OWNER}')`)
     await expect(asUser(db, OWNER, `select apply_subscription('mp-1','authorized', now() + interval '30 days')`)).rejects.toThrow()

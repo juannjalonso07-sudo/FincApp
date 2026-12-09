@@ -2,12 +2,15 @@ import { estadoRut, textoRut } from './finca'
 import { cuadrosEnCarencia, estadoFinca, libreDe, type Row } from './carencia'
 import { addDays, diffDays, fmtDate, temporada } from './dates'
 import { fmtHora, resumenEntregas, stockBines, turnosDelDia } from './operaciones'
-import type { Cosecha, Cuadro, Curacion, Entrega, Finca, Producto, Riego, Tarea, Turno } from './types'
+import type { Cosecha, Cuadro, Curacion, Entrega, Finca, Monitoreo, Producto, Riego, Tarea, Trampa, Turno } from './types'
+import { avisosTrampas } from './monitoreo'
 
 /** Todo lo que la pantalla de Inicio necesita, ya leído de la base local. */
 export interface DatosInicio {
   hoy: string; fincas: Row<Finca>[]; cuadros: Row<Cuadro>[]; curas: Row<Curacion>[]; prods: Record<string, Producto>
   cosechas: Row<Cosecha>[]; riegos: Row<Riego>[]; tareas: Row<Tarea>[]; turnos: Row<Turno>[]; entregas: Row<Entrega>[]
+  /** Monitoreo de plagas (opcional: las pantallas viejas no lo pasan). */
+  trampas?: Row<Trampa>[]; monitoreos?: Row<Monitoreo>[]
 }
 export type Nivel = 'bad' | 'warn' | 'ok' | 'info'
 /** Un aviso de "Para hoy": qué pasa, un detalle corto y a qué pantalla lleva. */
@@ -31,7 +34,7 @@ export function avisosDeHoy(d: DatosInicio): Aviso[] {
   const atrasadas = abiertas.filter((t) => t.f.fecha < hoy), deHoy = abiertas.filter((t) => t.f.fecha === hoy)
   if (atrasadas.length) out.push({ k: 'warn', icono: 'tareas', ir: 'tareas', t: pl(atrasadas.length, 'tarea atrasada', 'tareas atrasadas'), s: atrasadas.slice(0, 2).map((t) => t.f.t).join(' · ') + (atrasadas.length > 2 ? '…' : '') })
   if (deHoy.length > 2) out.push({ k: 'info', icono: 'tareas', ir: 'tareas', t: `${deHoy.length} tareas para hoy`, s: deHoy.slice(0, 2).map((t) => t.f.t).join(' · ') + '…' })
-  else for (const t of deHoy) out.push({ k: 'info', icono: 'tareas', ir: 'tareas', t: t.f.t, s: t.f.cu ? `Tarea de hoy · ${nombreDe(d, t.f.cu)}` : 'Tarea de hoy' })
+  else for (const t of deHoy) out.push({ k: 'info', icono: 'tareas', ir: 'tareas', t: t.f.t, s: ['Tarea de hoy', t.f.cu ? nombreDe(d, t.f.cu) : '', t.f.resp?.n ? `a cargo de ${t.f.resp.n}` : ''].filter(Boolean).join(' · ') })
 
   for (const t of turnosDelDia(d.turnos, hoy)) out.push({ k: 'info', icono: 'riego', ir: 'riego', fincaId: t.f.cu, t: `Riego de ${fmtHora(t.ini)} a ${fmtHora(t.fin)} en ${nombreDe(d, t.f.cu)}`, s: t.f.resp ? `A cargo de ${t.f.resp}` : 'Turno de riego de hoy' })
 
@@ -46,6 +49,8 @@ export function avisosDeHoy(d: DatosInicio): Aviso[] {
     const r = estadoRut(f.f.rutVto, hoy); if (!r || r.estado === 'vigente') continue
     out.push({ k: r.estado === 'vencido' ? 'warn' : 'info', icono: 'fincas', ir: 'fincas', fincaId: f.id, t: `${textoRut(r)} · ${f.f.n}`, s: r.estado === 'vencido' ? 'Renovalo y cargá la fecha nueva en Fincas' : `Vence el ${fmtDate(f.f.rutVto!)}` })
   }
+
+  if (d.trampas?.length) for (const a of avisosTrampas(d.trampas, d.monitoreos ?? [], hoy, (id) => nombreDe(d, id))) out.push({ k: a.k, icono: 'monitoreo', ir: 'monitoreo', fincaId: a.fincaId, t: a.t, s: a.s })
 
   const stock = stockBines(d.cosechas, d.entregas)
   for (const [cu, n] of Object.entries(stock)) if (n > 0) out.push({ k: 'info', icono: 'entregas', ir: 'entregas', fincaId: cu, t: `${pl(n, 'bin', 'bines')} de ${nombreDe(d, cu)} sin entregar`, s: 'Cosechados pero todavía sin remito' })
