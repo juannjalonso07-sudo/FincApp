@@ -366,3 +366,21 @@ a.nav{text-decoration:none}
 .chat-input{display:flex;gap:var(--s2);align-items:flex-end;margin:var(--s3) 0 var(--s2)}
 .chat-input textarea{resize:none;min-height:48px;max-height:160px}.chat-input .btn{min-width:48px;min-height:48px}
 @media (prefers-reduced-motion:reduce){.burbuja,.pensando span{animation:none}}
+
+/* ---------- productos con foto (Curas) ---------- */
+.prow{display:flex;gap:var(--s2);align-items:center}
+.prod-foto{display:inline-block;flex:none;border-radius:var(--r-sm);object-fit:cover;overflow:hidden;background:var(--surface2);border:1px solid var(--line)}
+.prod-foto svg{display:block;width:100%;height:100%}
+.prod-elegir{display:flex;gap:var(--s4);align-items:center;flex-wrap:wrap;margin-bottom:var(--s3)}
+.prod-elegir .quick{margin:0 0 var(--s1)}
+.prod-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:var(--s2);margin:var(--s2) 0}
+.prod-tile{display:flex;gap:var(--s3);align-items:center;text-align:left;font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line-strong);border-radius:var(--r-md);padding:var(--s2);min-height:72px;cursor:pointer;transition:transform var(--d1) var(--ease),border-color var(--d2),background-color var(--d2)}
+.prod-tile:hover{border-color:var(--accent);background:var(--surface2)}.prod-tile:active{transform:scale(.98)}
+.prod-tile>span:last-child{display:flex;flex-direction:column;gap:2px;min-width:0}
+.prod-tile.nuevo{border-style:dashed}
+.prod-mas{display:grid;place-items:center;width:56px;height:56px;flex:none;border-radius:var(--r-sm);background:var(--accent-soft);color:var(--primary);font:600 28px var(--font)}
+.cura-item{align-items:flex-start;flex-wrap:nowrap}.cura-item-cuerpo{flex:1;min-width:0}
+.cura-item-campos{display:flex;gap:var(--s3);flex-wrap:wrap;margin:var(--s2) 0}
+.cura-item-campos label{display:flex;flex-direction:column;gap:4px;font-size:var(--fs-sm);color:var(--ink2)}
+.cura-item-campos .prow input{width:96px}.cura-item-campos label>input{width:200px;max-width:100%}
+@media (prefers-reduced-motion:reduce){.prod-tile{transition:none}}

@@ -1,5 +1,6 @@
 import { addDays, diffDays } from './dates'
 import type { Curacion, Dest, Producto } from './types'
+import { fotoValida } from '../lib/foto'
 
 export interface Row<T> { id: string; f: T }
 
@@ -66,5 +67,7 @@ export function validarProducto(p: Partial<Producto>): string | null {
     const v = p[k]; if (v == null || !Number.isInteger(v) || v < 0 || v > 365) return `La carencia para ${lbl} debe ser un número de días entre 0 y 365. Mirá la etiqueta del producto.`
   }
   if (p.d == null || !(p.d > 0)) return 'Indicá la dosis por hectárea (mayor que 0).'
+  if (p.plaga != null && p.plaga.length > 80) return 'El nombre de la plaga es demasiado largo.'
+  if (p.foto != null && !fotoValida(p.foto)) return 'La foto no se pudo guardar. Probá sacarla de nuevo o elegí otra.'
   return null
 }
