@@ -8,9 +8,11 @@ export interface Finca { n: string; dest: Dest; cols: number; rows: number; ha?:
 /** `i`, `j`: columna y fila en la grilla (puede haber huecos). `nom`: nombre opcional que le pone el productor ("Lote del fondo"). */
 export interface Cuadro { finca_id: string; i: number; j: number; nom?: string; ha: number; esp: string; var: string; anio: number; dens: number | null; estado: 'vacio' | 'joven' | 'produccion'; nota: string }
 /** Producto fitosanitario del propio productor. La carencia sale de la ETIQUETA del producto. */
-export interface Producto { n: string; t: string; c: number; e: number; d: number; u: string; pr: number | null }   // c: días carencia mercado interno · e: exportación
+/** `plaga`: para qué se usa normalmente (se propone al cargar la cura). `foto`: foto del envase o la etiqueta, achicada, como `data:image/jpeg;base64,…`; sin foto se muestra una imagen predeterminada. */
+export interface Producto { n: string; t: string; c: number; e: number; d: number; u: string; pr: number | null; plaga?: string; foto?: string }   // c: días carencia mercado interno · e: exportación
 /** `car`: copia de la carencia del producto al momento de cargar la cura. Si después se edita o borra el producto, la cura no cambia. */
-export interface ItemCura { p: string; dosis: number; car?: { n: string; c: number; e: number } }
+/** `plaga`: plaga o enfermedad a la que apuntó esta aplicación (opcional; las curas viejas no la tienen). */
+export interface ItemCura { p: string; dosis: number; plaga?: string; car?: { n: string; c: number; e: number } }
 /** `cuadros`: por finca, los cuadros donde se aplicó. Si una finca no figura (o su lista está vacía), se curó la finca entera. Las curas viejas no lo tienen. */
 export interface Curacion { fecha: string; cu: string[]; items: ItemCura[]; nota: string; cuadros?: Record<string, string[]> }
 export interface Cosecha { cu: string; fecha: string; dest: Dest; n: number; kgBin: number; carencia: { motivo: string; libre: string } | null; cuadrilla?: string | null; cuadros?: string[] }   // cuadros: de dónde salió la fruta; vacío o ausente = toda la finca

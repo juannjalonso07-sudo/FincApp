@@ -1,0 +1,80 @@
+import { useRef, useState } from 'react'
+import { useData } from './DataProvider'
+import { validarProducto } from '../domain/carencia'
+import type { Producto } from '../domain/types'
+import { achicarFoto, fotoValida } from '../lib/foto'
+import { uuidv7 } from '../lib/ids'
+import { Field } from './ui'
+
+/** Imagen predeterminada de un producto sin foto: un bidón con una hoja, con los colores del tema. */
+function BidonPredeterminado({ px }: { px: number }) {
+  return <svg viewBox="0 0 64 64" width={px} height={px} aria-hidden="true" className="prod-def">
+    <rect width="64" height="64" rx="12" fill="var(--surface2)" />
+    <path d="M25 10h10v6H25z" fill="var(--line-strong)" />
+    <path d="M22 16h20a4 4 0 0 1 4 4v4l4 4v22a4 4 0 0 1-4 4H18a4 4 0 0 1-4-4V24a8 8 0 0 1 8-8z" fill="var(--primary)" />
+    <path d="M38 16h4a4 4 0 0 1 4 4v4h-6a2 2 0 0 1-2-2z" fill="var(--surface2)" opacity=".35" />
+    <rect x="19" y="30" width="26" height="18" rx="3" fill="var(--surface)" />
+    <path d="M32 45c-5 0-7-4-7-7 4 0 7 2 7 7zm0 0c0-6 3-9 8-9 0 4-3 9-8 9z" fill="var(--accent)" />
+  </svg>
+}
+
+/** Foto del producto, o la imagen predeterminada si no tiene (o si la guardada no es válida). */
+export function ProductoFoto({ p, px = 44 }: { p?: Pick<Producto, 'n' | 'foto'> | null; px?: number }) {
+  return fotoValida(p?.foto)
+    ? <img className="prod-foto" src={p!.foto} alt={`Foto de ${p!.n}`} width={px} height={px} style={{ width: px, height: px }} />
+    : <span className="prod-foto" style={{ width: px, height: px }}><BidonPredeterminado px={px} /></span>
+}
+
+/** Elegir foto: sacarla con la cámara o traerla de la galería. En la app de Android, Capacitor abre la cámara o el selector del sistema. */
+function ElegirFoto({ foto, nombre, onChange }: { foto?: string; nombre: string; onChange(f: string | undefined): void }) {
+  const cam = useRef<HTMLInputElement>(null), gal = useRef<HTMLInputElement>(null)
+  const [busy, setBusy] = useState(false), [err, setErr] = useState<string | null>(null)
+  async function tomar(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]; e.target.value = ''
+    if (!file) return
+    setBusy(true); setErr(null)
+    try { onChange(await achicarFoto(file)) } catch (x) { setErr((x as Error).message) } finally { setBusy(false) }
+  }
+  return <div className="prod-elegir">
+    <ProductoFoto p={{ n: nombre || 'el producto', foto }} px={88} />
+    <div>
+      <div className="quick">
+        <button type="button" className={`btn small ${busy ? 'busy' : ''}`} disabled={busy} onClick={() => cam.current?.click()}>Sacar foto</button>
+        <button type="button" className="btn small" disabled={busy} onClick={() => gal.current?.click()}>Elegir de la galería</button>
+        {foto && <button type="button" className="btn small ghost" onClick={() => onChange(undefined)}>Quitar foto</button>}
+      </div>
+      <p className="muted small">{foto ? 'Así se va a ver en la lista.' : 'Opcional. Si no cargás foto, usamos esta imagen.'}</p>
+      {err && <p className="err" role="alert">{err}</p>}
+    </div>
+    <input ref={cam} type="file" accept="image/*" capture="environment" hidden onChange={(e) => void tomar(e)} />
+    <input ref={gal} type="file" accept="image/*" hidden onChange={(e) => void tomar(e)} />
+  </div>
+}
+
+const VACIO = { n: '', t: '', plaga: '', c: '', e: '', d: '', u: 'L/ha', foto: undefined as string | undefined }
+
+/** Formulario para cargar un producto propio. Se guarda primero en el equipo (anda sin señal) y se sincroniza después. */
+export function ProductoForm({ onSaved, onCancel, boton = 'Agregar' }: { onSaved?(id: string, p: Producto): void; onCancel?(): void; boton?: string }) {
+  const { store } = useData(), [f, setF] = useState(VACIO), [err, setErr] = useState<string | null>(null), saving = useRef(false)
+  async function add() {
+    if (saving.current) return
+    const p: Partial<Producto> = { n: f.n.trim(), t: f.t.trim(), c: f.c === '' ? undefined : Number(f.c), e: f.e === '' ? undefined : Number(f.e), d: Number(f.d.replace(',', '.')), u: f.u, pr: null,
+      ...(f.plaga.trim() ? { plaga: f.plaga.trim() } : {}), ...(f.foto ? { foto: f.foto } : {}) }
+    const m = validarProducto(p); if (m) return setErr(m)
+    setErr(null); saving.current = true
+    try { const id = uuidv7(); await store.patch('producto', id, p as Record<string, unknown>); setF(VACIO); onSaved?.(id, p as Producto) } finally { saving.current = false }
+  }
+  return <div className="prod-form">
+    <ElegirFoto foto={f.foto} nombre={f.n} onChange={(foto) => setF({ ...f, foto })} />
+    <div className="two"><Field label="Nombre del producto"><input value={f.n} onChange={(e) => setF({ ...f, n: e.target.value })} maxLength={80} /></Field>
+      <Field label="Tipo o principio activo"><input value={f.t} onChange={(e) => setF({ ...f, t: e.target.value })} placeholder="Fungicida, Spinosad…" maxLength={80} /></Field>
+      <Field label="Para qué plaga o enfermedad"><input value={f.plaga} onChange={(e) => setF({ ...f, plaga: e.target.value })} placeholder="Carpocapsa, oídio…" maxLength={80} /></Field>
+      <Field label="Dosis habitual por ha"><input inputMode="decimal" value={f.d} onChange={(e) => setF({ ...f, d: e.target.value })} /></Field>
+      <Field label="Unidad"><select value={f.u} onChange={(e) => setF({ ...f, u: e.target.value })}><option>L/ha</option><option>kg/ha</option><option>cc/hl</option><option>g/hl</option></select></Field>
+      <Field label="Carencia mercado interno (días)"><input inputMode="numeric" value={f.c} onChange={(e) => setF({ ...f, c: e.target.value })} /></Field>
+      <Field label="Carencia exportación (días)"><input inputMode="numeric" value={f.e} onChange={(e) => setF({ ...f, e: e.target.value })} /></Field></div>
+    <p className="muted small">Los días de carencia salen de la etiqueta del producto.</p>
+    {err && <p className="err" role="alert">{err}</p>}
+    <div className="quick"><button className="btn small primary" onClick={() => void add()}>{boton}</button>{onCancel && <button className="btn small ghost" onClick={onCancel}>Cancelar</button>}</div>
+  </div>
+}
