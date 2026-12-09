@@ -24,10 +24,10 @@ const css = (v: string) => getComputedStyle(document.documentElement).getPropert
 const fix = (ll: L.LatLng): P => [+ll.lat.toFixed(6), +ll.lng.toFixed(6)]
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 
-export function Mapa({ go }: Nav) {
+export function Mapa({ go, preset }: Nav) {
   const org = useAuth().org!, { store } = useData(), fincas = useFincas(), cuadros = useCuadros(), curas = useCuras(), { map: prods } = useProductos()
   const box = useRef<HTMLDivElement>(null), mapRef = useRef<L.Map | null>(null), shapes = useRef<L.LayerGroup | null>(null), draft = useRef<L.LayerGroup | null>(null), yo = useRef<L.LayerGroup | null>(null)
-  const [sel, setSel] = useState<string | null>(null), [msg, setMsg] = useState<string | null>(null), [tileErr, setTileErr] = useState(false)
+  const [sel, setSel] = useState<string | null>(preset?.fincaId ?? null), [msg, setMsg] = useState<string | null>(null), [tileErr, setTileErr] = useState(false)
   // Contorno en edición + historial para "Deshacer".
   const [draw, setDrawRaw] = useState<P[] | null>(null), [hist, setHist] = useState<P[][]>([]), [modo, setModo] = useState<Modo>('tocar'), [vtx, setVtx] = useState<number | null>(null), [zoom, setZoom] = useState(0)
   // Lugar con ícono: primero se toca el mapa, después se elige qué es.

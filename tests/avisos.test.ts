@@ -83,4 +83,14 @@ describe('avisos al celular', () => {
     expect(id).toBeGreaterThan(0); expect(id).toBeLessThan(2 ** 31)
     expect(idDeClave('helada:2026-12-09')).not.toBe(id)
   })
+
+  it('RUT: a las 9, 30 y 7 días antes y el día que vence; vencido, una vez', () => {
+    const d = base(); d.fincas = [{ id: 'f1', f: { ...finca('f1', 'Lote del río').f, rutVto: '2026-12-20' } }, { id: 'f2', f: { ...finca('f2', 'La Loma').f, rutVto: '2026-11-30' } }, { id: 'f3', f: { ...finca('f3', 'El Alto').f, rutVto: '2027-01-07' } }]
+    const r = planAvisos(d, on, ahora).filter((a) => a.tipo === 'rut')
+    expect(r.map((a) => a.clave)).toEqual(['rut:f2:2026-11-30:vencido', 'rut:f3:2027-01-07:30', 'rut:f1:2026-12-20:7', 'rut:f1:2026-12-20:0', 'rut:f3:2027-01-07:7'])
+    expect(r[1]).toMatchObject({ titulo: 'El RUT de El Alto vence en 30 días', at: alas('2026-12-08', 9), ir: 'fincas', fincaId: 'f3' })   // el del día 0 (7/1) se programa cuando quede a menos de 30 días
+    expect(r[3]).toMatchObject({ titulo: 'Hoy vence el RUT de Lote del río', at: alas('2026-12-20', 9) })
+    expect(r[0]).toMatchObject({ titulo: 'Venció el RUT de La Loma', tarde: true })
+    expect(planAvisos(d, { ...on, rut: false }, ahora).some((a) => a.tipo === 'rut')).toBe(false)
+  })
 })

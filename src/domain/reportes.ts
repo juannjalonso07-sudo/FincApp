@@ -4,6 +4,7 @@ import { DEST, ESTADO_ENTREGA, type Cosecha, type Cuadro, type Curacion, type En
 import { cuadrosDeCura, diasCarencia, nroCuadro } from './carencia'
 import { climaTexto, haTratadas } from './aplicacion'
 import { METODOS, cuadrosDeFert, grado, haFertilizadas, unidadesItem } from './fertilizacion'
+import { siNo, textoCoord, ubicacionFinca } from './finca'
 
 export interface Tabla { titulo: string; cols: string[]; filas: (string | number)[][] }
 const dmy = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`
@@ -40,7 +41,10 @@ export function cuaderno(o: { temp: string; fincaId?: string; fincas: Row<Finca>
   const cos: Tabla = { titulo: 'Cosechas', cols: ['Fecha', 'Finca', 'Cuadros', 'Destino', 'Bines', 'Kg', 'Cosecha en carencia'], filas: o.cosechas.filter((c) => enT(c.f.fecha) && deF(c.f.cu)).sort(ord).map((c) => [dmy(c.f.fecha), fn(c.f.cu), qs(c.f.cu, c.f.cuadros), DEST[c.f.dest], c.f.n, Math.round(c.f.n * c.f.kgBin), c.f.carencia ? `Sí: ${c.f.carencia.motivo}` : 'No']) }
   const rie: Tabla = { titulo: 'Riegos', cols: ['Fecha', 'Finca', 'Horas', 'm³', 'mm'], filas: o.riegos.filter((r) => enT(r.f.fecha) && deF(r.f.cu)).sort(ord).map((r) => [dmy(r.f.fecha), fn(r.f.cu), r.f.horas, r.f.m3, r.f.mm]) }
   const ent: Tabla = { titulo: 'Entregas', cols: ['Fecha', 'Finca', 'Comprador', 'Remito', 'Bines', 'Kg', 'Precio/kg', 'Moneda', 'Estado'], filas: o.entregas.filter((e) => enT(e.f.fecha) && deF(e.f.cu)).sort(ord).map((e) => [dmy(e.f.fecha), fn(e.f.cu), e.f.comprador, e.f.remito, e.f.bins, e.f.kg, e.f.precio ?? '', e.f.moneda, ESTADO_ENTREGA[e.f.estado]]) }
-  return [curas, fer, cos, rie, ent]
+  // Datos de cada finca (RENSPA, RUT, catastro, derecho de riego): los pide el auditor al principio del cuaderno.
+  const fin: Tabla = { titulo: 'Datos de las fincas', cols: ['Finca', 'Domicilio', 'Hectáreas', 'Ubicación (lat, long)', 'RENSPA', 'RUT', 'Vence el RUT', 'Catastro', 'N.º de irrigación', 'Casa', 'Galpón', 'Corriente eléctrica'],
+    filas: o.fincas.filter((f) => deF(f.id)).map(({ f }) => { const u = ubicacionFinca(f); return [f.n, f.dom ?? '', f.ha ?? '', u ? textoCoord(u) : '', f.renspa ?? '', f.rut ?? '', f.rutVto ? dmy(f.rutVto) : '', f.catastro ?? '', f.irr ?? '', siNo(f.casa), siNo(f.galpon), siNo(f.luz)] }) }
+  return [curas, fer, cos, rie, ent, fin]
 }
 
 /** CSV que Excel en español abre bien: separador `;`, coma decimal y BOM UTF-8. Neutraliza fórmulas (=, +, -, @) por seguridad. */

@@ -70,3 +70,6 @@ export function plantasHa(dh: number | null | undefined, dp: number | null | und
   if (!dh || !dp || !(dh > 0) || !(dp > 0)) return null
   return Math.round(10000 / (dh * dp))
 }
+
+/** Tipo de plantación del cuadro: por densidad y por cómo se ubican las plantas. Se puede escribir otro. */
+export const TIPOS_PLANTACION = ['Tradicional', 'Alta densidad', 'Superintensiva (seto)', 'Marco real (en cuadro)', 'Rectangular', 'Tresbolillo', 'Doble hilera']
