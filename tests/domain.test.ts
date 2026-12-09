@@ -147,7 +147,7 @@ describe('reportes', () => {
     const t = cuaderno({ temp: '2026/27', fincas: [{ id: 'a', f: { n: 'Lote 1', dest: 'mercado_interno', cols: 2, rows: 2 } }], cuadros,
       curas: [{ id: 'c', f: { fecha: '2026-11-01', cu: ['a'], items: [{ p: 'x', dosis: 1, car: { n: 'Captan', c: 7, e: 14 } }], nota: '', cuadros: { a: ['q3', 'q0'] } } }],
       cosechas: [{ id: 'k', f: { cu: 'a', fecha: '2026-11-20', dest: 'mercado_interno', n: 2, kgBin: 400, carencia: null, cuadros: ['q1'] } }], riegos: [], entregas: [], prods: {} })
-    expect(t[0].filas[0][t[0].cols.indexOf('Cuadros')]).toBe('1, 4'); expect(t[1].filas[0][2]).toBe('2')
+    expect(t[0].filas[0][t[0].cols.indexOf('Cuadros')]).toBe('1, 4'); expect(t.find((x) => x.titulo === 'Cosechas')!.filas[0][2]).toBe('2')
   })
   it('CSV para Excel en español y sin fórmulas inyectadas', () => {
     const s = csv({ titulo: 'x', cols: ['A', 'B'], filas: [['=HYPERLINK("x")', 1.5], ['a;b', 2]] })

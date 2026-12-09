@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { useRecords } from './DataProvider'
 import type { Row } from '../domain/carencia'
-import type { Finca, Cuadro, Producto, Curacion, Cosecha, Riego, Tarea, Precio, Turno, Cuadrilla, Entrega } from '../domain/types'
+import type { Finca, Cuadro, Producto, Curacion, Cosecha, Riego, Tarea, Precio, Turno, Cuadrilla, Entrega, Fertilizacion, Fertilizante } from '../domain/types'
 
 export function useRows<T>(entity: string): Row<T>[] {
   const r = useRecords(entity)
@@ -20,6 +20,12 @@ export const usePrecios = () => useRows<Precio>('precio')
 export const useTurnos = () => useRows<Turno>('turno')
 export const useCuadrillas = () => useRows<Cuadrilla>('cuadrilla')
 export const useEntregas = () => useRows<Entrega>('entrega')
+export const useFertilizaciones = () => useRows<Fertilizacion>('fertilizacion')
+export function useFertilizantes() {
+  const rows = useRows<Fertilizante>('fertilizante')
+  const map = useMemo(() => Object.fromEntries(rows.map((r) => [r.id, r.f])), [rows])
+  return { rows, map }
+}
 export function useProductos() {
   const rows = useRows<Producto>('producto')
   const map = useMemo(() => Object.fromEntries(rows.map((r) => [r.id, r.f])), [rows])

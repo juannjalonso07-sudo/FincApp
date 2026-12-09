@@ -10,6 +10,7 @@ import { useConfirm } from '../../ui/Dialog'
 import { download } from '../download'
 import { href } from '../router'
 import { CONTACTO } from './Legal'
+import { AvisosConfig } from '../AvisosCelular'
 
 const PRICE = Number(import.meta.env.VITE_PRO_PRICE_ARS ?? 0)
 const ars = (n: number) => n.toLocaleString('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 0 })
@@ -120,6 +121,7 @@ export function Cuenta() {
       <h3>Finca de ejemplo</h3><p className="muted">Una finca inventada con cuadros, curas, cosechas y riegos para ver la app llena. Vive aparte en este equipo: no se sube a la nube, no cuenta para tu plan y no se mezcla con tus datos.</p>
       <div className="quick">{ej.activo ? <button className="btn primary" onClick={() => { ej.salir(); go('inicio') }}>Volver a mis datos</button> : <button className="btn" onClick={() => { ej.ver(); go('inicio') }}>Ver la finca de ejemplo</button>}
         <button className="btn ghost" onClick={async () => { if (await ask({ title: '¿Borrar la finca de ejemplo?', body: `Se borra solo el ejemplo de este equipo. Tus datos de ${org.name} no se tocan.`, ok: 'Borrar el ejemplo', danger: true })) { ej.borrar(); setMsg({ ok: true, t: 'Finca de ejemplo borrada.' }) } }}>Borrar la finca de ejemplo</button></div></section>
+    <AvisosConfig />
     <section className="card"><h2>Privacidad</h2><p className="muted">Podés descargar todos tus datos en “Copias”. Por consultas sobre tus datos personales escribí a {CONTACTO}.</p>
       <p><a href={href('legal', { d: 'privacidad' })}>Política de privacidad</a> · <a href={href('legal', { d: 'terminos' })}>Términos</a></p></section>
     {cloud && <section className="card danger-zone"><h2>Borrar mi cuenta</h2><p className="muted">Borra tu usuario y tus empresas donde no hay otras personas. Si sos el único Dueño de una empresa con equipo, primero pasá la titularidad.</p>

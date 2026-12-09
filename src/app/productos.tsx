@@ -18,15 +18,26 @@ function BidonPredeterminado({ px }: { px: number }) {
   </svg>
 }
 
-/** Foto del producto, o la imagen predeterminada si no tiene (o si la guardada no es válida). */
-export function ProductoFoto({ p, px = 44 }: { p?: Pick<Producto, 'n' | 'foto'> | null; px?: number }) {
+/** Imagen predeterminada de un fertilizante sin foto: una bolsa con una hoja. */
+function BolsaPredeterminada({ px }: { px: number }) {
+  return <svg viewBox="0 0 64 64" width={px} height={px} aria-hidden="true" className="prod-def">
+    <rect width="64" height="64" rx="12" fill="var(--surface2)" />
+    <path d="M18 12h28l-2 5 4 33a4 4 0 0 1-4 4.5H20a4 4 0 0 1-4-4.5l4-33z" fill="var(--primary)" />
+    <path d="M18 12h28l-2 5H20z" fill="var(--line-strong)" />
+    <rect x="21" y="27" width="22" height="19" rx="3" fill="var(--surface)" />
+    <path d="M32 43c-5 0-7-4-7-7 4 0 7 2 7 7zm0 0c0-6 3-9 8-9 0 4-3 9-8 9z" fill="var(--accent)" />
+  </svg>
+}
+
+/** Foto del producto, o la imagen predeterminada si no tiene (o si la guardada no es válida). `def`: bidón (fitosanitario) o bolsa (fertilizante). */
+export function ProductoFoto({ p, px = 44, def = 'bidon' }: { p?: Pick<Producto, 'n' | 'foto'> | null; px?: number; def?: 'bidon' | 'bolsa' }) {
   return fotoValida(p?.foto)
     ? <img className="prod-foto" src={p!.foto} alt={`Foto de ${p!.n}`} width={px} height={px} style={{ width: px, height: px }} />
-    : <span className="prod-foto" style={{ width: px, height: px }}><BidonPredeterminado px={px} /></span>
+    : <span className="prod-foto" style={{ width: px, height: px }}>{def === 'bolsa' ? <BolsaPredeterminada px={px} /> : <BidonPredeterminado px={px} />}</span>
 }
 
 /** Elegir foto: sacarla con la cámara o traerla de la galería. En la app de Android, Capacitor abre la cámara o el selector del sistema. */
-function ElegirFoto({ foto, nombre, onChange }: { foto?: string; nombre: string; onChange(f: string | undefined): void }) {
+export function ElegirFoto({ foto, nombre, onChange, def }: { foto?: string; nombre: string; onChange(f: string | undefined): void; def?: 'bidon' | 'bolsa' }) {
   const cam = useRef<HTMLInputElement>(null), gal = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false), [err, setErr] = useState<string | null>(null)
   async function tomar(e: React.ChangeEvent<HTMLInputElement>) {
@@ -36,7 +47,7 @@ function ElegirFoto({ foto, nombre, onChange }: { foto?: string; nombre: string;
     try { onChange(await achicarFoto(file)) } catch (x) { setErr((x as Error).message) } finally { setBusy(false) }
   }
   return <div className="prod-elegir">
-    <ProductoFoto p={{ n: nombre || 'el producto', foto }} px={88} />
+    <ProductoFoto p={{ n: nombre || 'el producto', foto }} px={88} def={def} />
     <div>
       <div className="quick">
         <button type="button" className={`btn small ${busy ? 'busy' : ''}`} disabled={busy} onClick={() => cam.current?.click()}>Sacar foto</button>

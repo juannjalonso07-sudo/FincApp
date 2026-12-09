@@ -38,3 +38,14 @@ export type EstadoEntrega = 'enviada' | 'recibida' | 'liquidada'
 export const ESTADO_ENTREGA: Record<EstadoEntrega, string> = { enviada: 'Enviada', recibida: 'Recibida', liquidada: 'Liquidada' }
 /** Entrega de bines a un empaque, comprador o industria, con su remito. */
 export interface Entrega { fecha: string; cu: string; dest: Dest; comprador: string; remito: string; bins: number; kg: number; precio: number | null; moneda: 'ARS' | 'USD'; estado: EstadoEntrega }
+
+/** Fertilizante propio del productor. `N`, `P`, `K`: grado de la etiqueta en % (N, P₂O₅ y K₂O, como "15-15-15").
+ *  `t`: presentación (granulado, soluble, líquido…). `otros`: otros nutrientes de la etiqueta ("Ca 19 %", "S 18 %").
+ *  `d`, `u`: dosis habitual por ha y su unidad (kg/ha o L/ha). `dens`: densidad en kg/L, para pasar a kg los líquidos. `foto`: como en Producto. */
+export interface Fertilizante { n: string; t: string; N: number; P: number; K: number; otros?: string; d: number; u: 'kg/ha' | 'L/ha'; dens?: number | null; foto?: string }
+/** `g`: copia del grado del fertilizante al momento de cargar (si después se edita o borra el fertilizante, el registro no cambia). */
+export interface ItemFert { p: string; dosis: number; g?: { n: string; N: number; P: number; K: number; u: 'kg/ha' | 'L/ha'; dens?: number | null } }
+export type MetodoFert = 'fertirriego' | 'suelo' | 'foliar'
+/** Fertilización: como la cura (fincas `cu` y, por finca, `cuadros` elegidos), con el método, quién aplicó, el equipo y quién la indicó.
+ *  `apl`, `maq`, `resp`, `hora`: opcionales; al corregir se mandan vacíos los que se borraron. */
+export interface Fertilizacion { fecha: string; cu: string[]; items: ItemFert[]; met: MetodoFert; nota: string; cuadros?: Record<string, string[]>; hora?: string; apl?: string; maq?: string; resp?: string }
