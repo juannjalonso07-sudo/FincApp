@@ -449,3 +449,32 @@ li.editando{background:var(--info-soft);border-radius:var(--r-sm)}
 .planta-alta .field{margin:0}.planta-alta .pa-n{display:flex;align-items:center;gap:6px;min-height:44px}
 .planta-alta .pa-acc{display:flex;gap:var(--s3);align-items:center;min-height:44px;white-space:nowrap}
 @media (max-width:720px){.planta-alta{grid-template-columns:1fr 84px}.planta-alta .pa-n,.planta-alta .pa-acc{grid-column:1/-1;min-height:0}}
+/* Plano de la finca: formas de los cuadros y elementos que no son cultivo */
+.cell.forma-corte-ia{clip-path:polygon(26% 0,100% 0,100% 100%,0 100%,0 34%)}
+.cell.forma-corte-da{clip-path:polygon(0 0,74% 0,100% 34%,100% 100%,0 100%)}
+.cell.forma-corte-ib{clip-path:polygon(0 0,100% 0,100% 100%,26% 100%,0 66%)}
+.cell.forma-corte-db{clip-path:polygon(0 0,100% 0,100% 66%,74% 100%,0 100%)}
+.cell.forma-redonda{border-radius:48%/50%}
+.cell[class*=forma-corte].on{outline:none;filter:drop-shadow(0 0 0 var(--accent)) drop-shadow(0 0 2px var(--accent)) drop-shadow(0 0 2px var(--accent))}
+.cell.elem{color:var(--ink2);background:var(--surface);border-style:dashed}
+.cell.elem small{font-weight:700}
+.cell.elem-pileta,.cell.elem-acequia{background:color-mix(in srgb,var(--info) 22%,var(--surface));border-color:color-mix(in srgb,var(--info) 50%,transparent);border-style:solid}
+.cell.elem-bomba{background:color-mix(in srgb,var(--info) 12%,var(--surface))}
+.cell.elem-pasillo,.cell.elem-entrada{background:repeating-linear-gradient(90deg,color-mix(in srgb,var(--ink) 7%,var(--surface)) 0 8px,var(--surface) 8px 16px);min-height:44px}
+.cell.elem-cortina{background:color-mix(in srgb,var(--accent) 30%,var(--surface));border-style:solid}
+.cell.elem-galpon,.cell.elem-casa{background:color-mix(in srgb,var(--ink) 10%,var(--surface));border-style:solid}
+.plano-add{display:flex;flex-wrap:wrap;align-items:center;gap:0 var(--s2);margin:0 0 var(--s3)}
+.plano-add .chips{margin:var(--s1,4px) 0}
+.paso-num{display:inline-flex;align-items:center;gap:6px}.paso-num>span{font-size:var(--fs-sm);font-weight:600;margin-right:2px}.paso-num b{min-width:22px;text-align:center}
+.paso-num .btn{min-width:42px;justify-content:center}
+.forma-mini{display:inline-block;width:14px;height:12px;background:var(--primary);border-radius:2px}
+.forma-mini.forma-corte-ia{clip-path:polygon(35% 0,100% 0,100% 100%,0 100%,0 40%)}.forma-mini.forma-corte-da{clip-path:polygon(0 0,65% 0,100% 40%,100% 100%,0 100%)}
+.forma-mini.forma-corte-ib{clip-path:polygon(0 0,100% 0,100% 100%,35% 100%,0 60%)}.forma-mini.forma-corte-db{clip-path:polygon(0 0,100% 0,100% 60%,65% 100%,0 100%)}
+.forma-mini.forma-redonda{border-radius:50%}
+.cell.forma-corte-ia .nro{left:auto;right:8px}
+/* Datos de la finca (RENSPA, RUT, catastro…): plegable para no tapar la grilla */
+.three{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:var(--s3)}
+.datos-finca{border:1px solid var(--line);border-radius:var(--r-md);padding:var(--s3) var(--s4);margin:var(--s3) 0}
+.datos-finca>summary{cursor:pointer;display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2);min-height:42px;list-style-position:inside}
+.datos-grid{display:grid;gap:var(--s3);margin-top:var(--s3)}
+.coord{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2);min-height:42px;font-variant-numeric:tabular-nums}

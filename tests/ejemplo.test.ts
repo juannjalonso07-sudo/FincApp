@@ -14,7 +14,7 @@ const rows = (items: ReturnType<typeof fincaDeEjemplo>, entity: string) => items
 describe('finca de ejemplo', () => {
   const items = fincaDeEjemplo(hoy, seq)
   const d: DatosInicio = {
-    hoy, fincas: rows(items, 'finca'), cuadros: rows(items, 'cuadro'), curas: rows(items, 'curacion'), cosechas: rows(items, 'cosecha'), riegos: rows(items, 'riego'),
+    hoy, fincas: rows(items, 'finca'), cuadros: rows(items, 'cuadro').filter((c) => !c.f.tipo), curas: rows(items, 'curacion'), cosechas: rows(items, 'cosecha'), riegos: rows(items, 'riego'),
     tareas: rows(items, 'tarea'), turnos: rows(items, 'turno'), entregas: rows(items, 'entrega'), prods: Object.fromEntries(rows(items, 'producto').map((p) => [p.id, p.f])),
   }
 
@@ -25,6 +25,7 @@ describe('finca de ejemplo', () => {
     expect(new Set(items.map((i) => `${i.entity}:${i.id}`)).size).toBe(items.length)
     expect(d.cuadros.every((c) => c.f.finca_id === fid)).toBe(true)
     expect([...d.curas.flatMap((c) => c.f.cu), ...d.cosechas.map((c) => c.f.cu), ...d.riegos.map((r) => r.f.cu)].every((x) => x === fid)).toBe(true)
+    expect(rows(items, 'cuadro').filter((c) => c.f.tipo).map((c) => c.f.tipo)).toEqual(['pasillo', 'pileta', 'bomba', 'entrada'])
     expect(items.find((i) => i.entity === 'riegocfg')?.id).toBe(derivedId(fid, 'riegocfg'))
   })
 

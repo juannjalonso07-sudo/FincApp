@@ -279,3 +279,40 @@ describe('finca nueva con varios cultivos', () => {
     expect(a[4]).toMatchObject({ i: 1, j: 1 })
   })
 })
+
+import { entra, lugarPara, validarTamano, casillas, tamanoInicial, esCultivo } from '../src/domain/cuadros'
+describe('plano: cuadros de distinto tamaño y elementos', () => {
+  const q = (id: string, i: number, j: number, w?: number, h?: number) => ({ id, f: { i, j, w, h } })
+  const qs = [q('a', 0, 0, 2, 1), q('b', 2, 0), q('c', 0, 1)]
+  it('un cuadro de 2×1 ocupa dos casillas', () => { expect(casillas({ i: 0, j: 0, w: 2, h: 1 })).toEqual(['0,0', '1,0']) })
+  it('no se pisa ni se sale de la grilla', () => {
+    expect(entra(qs, { i: 1, j: 1 }, 3)).toBe(true)
+    expect(entra(qs, { i: 1, j: 0 }, 3)).toBe(false)
+    expect(entra(qs, { i: 2, j: 1, w: 2 }, 3)).toBe(false)
+  })
+  it('agrandar avisa si choca o no entra', () => {
+    expect(validarTamano(qs, 'c', 2, 1, 3)).toBeNull()
+    expect(validarTamano(qs, 'c', 1, 2, 3)).toBeNull()
+    expect(validarTamano(qs, 'b', 1, 2, 3)).toBeNull()
+    expect(validarTamano(qs, 'a', 3, 1, 3)).toMatch(/Choca/)
+    expect(validarTamano(qs, 'b', 2, 1, 3)).toMatch(/No entra/)
+    expect(validarTamano(qs, 'c', 7, 1, 12)).toMatch(/de 1 a 6/)
+  })
+  it('mover respeta el tamaño y solo intercambia con uno igual', () => {
+    expect(mover(qs, 'c', 1, 0, 3)).toEqual([{ id: 'c', i: 1, j: 1 }])
+    expect(mover(qs, 'c', 0, -1, 3)).toEqual([])                  // arriba está el de 2×1
+    expect(mover([q('x', 0, 0), q('y', 1, 0)], 'x', 1, 0, 3)).toEqual([{ id: 'x', i: 1, j: 0 }, { id: 'y', i: 0, j: 0 }])
+  })
+  it('los elementos nuevos van al primer lugar libre; los largos ocupan la fila', () => {
+    expect(tamanoInicial('pasillo', 3)).toEqual({ w: 3, h: 1 })
+    expect(lugarPara(qs, 3, 1, 3)).toEqual({ i: 0, j: 2 })
+    expect(lugarPara(qs, 1, 1, 3)).toEqual({ i: 1, j: 1 })
+    expect(esCultivo({ tipo: 'pileta' })).toBe(false); expect(esCultivo({})).toBe(true)
+  })
+  it('reacomodar y huecos tienen en cuenta el tamaño', () => {
+    expect(filasNecesarias([{ i: 0, j: 1, h: 2 }])).toBe(3)
+    expect(lugaresLibres([{ i: 0, j: 0, w: 2 }], 3, 2)).toEqual([{ i: 2, j: 0 }, { i: 0, j: 1 }])
+    const r = reacomodar([q('a', 0, 0, 3), q('b', 0, 1), q('c', 1, 1)], 2)
+    expect(r).toEqual([{ id: 'a', i: 0, j: 0, w: 2 }, { id: 'b', i: 0, j: 1 }, { id: 'c', i: 1, j: 1 }])
+  })
+})
