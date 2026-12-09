@@ -421,3 +421,9 @@ body::before{content:"";position:fixed;inset:0 0 auto 0;height:var(--sat);backgr
 .top{top:var(--sat)}
 .piche-panel{padding-top:var(--sat)}
 .scrim{padding-top:calc(16px + var(--sat))}
+/* Corregir registros cargados (curas, cosechas, riegos) */
+.acciones{display:flex;gap:var(--s3);flex-shrink:0;align-items:center}
+.acciones .link{min-height:42px;padding:0 6px}
+.banner.edicion{display:flex;flex-wrap:wrap;gap:var(--s2) var(--s3);align-items:center;justify-content:space-between}
+.banner.edicion>span{flex:1 1 260px}
+li.editando{background:var(--info-soft);border-radius:var(--r-sm)}

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { addDays, diffDays, temporada, isISO } from '../src/domain/dates'
-import { diasCarencia, libreDe, estadoFinca, chequeoCosecha, validarProducto, curaAlcanza, cuadrosEnCarencia, nroCuadro } from '../src/domain/carencia'
+import { diasCarencia, libreDe, estadoFinca, chequeoCosecha, validarProducto, curaAlcanza, cuadrosEnCarencia, nroCuadro, itemsDeCura, curasConSimulada } from '../src/domain/carencia'
 import { calcRiego } from '../src/domain/riego'
 import { tendencia, agrupar, validarPrecio } from '../src/domain/mercado'
 import { fruitSvg } from '../src/domain/fruit'
@@ -70,6 +70,30 @@ describe('carencia guardada en la cura', () => {
     const curas = [{ id: 'a', f: { fecha: '2026-11-01', cu: ['f1'], items: [{ p: 'gone', dosis: 1, car: { n: 'X', c: 20, e: 30 } }], nota: '' } }]
     expect(libreDe('f1', 'exportacion', curas, {})?.fecha).toBe('2026-12-01')
     expect(libreDe('f1', 'exportacion', curas, { gone: { n: 'X', c: 1, e: 1, t: '', d: 1, u: '', pr: 0 } as any })?.fecha).toBe('2026-12-01')
+  })
+})
+
+describe('corregir una cura', () => {
+  it('la carencia se recalcula con los datos corregidos y la versión vieja no cuenta', () => {
+    const curas = [cura('1', '2026-11-10', ['f1'], 'b'), cura('2', '2026-11-01', ['f1'], 'a')]
+    expect(libreDe('f1', 'mercado_interno', curas, prods)?.fecha).toBe('2026-12-01')   // Abamectina 21 d
+    // se cargó Abamectina por error: era Spinosad
+    const corregida = { ...curas[0].f, items: itemsDeCura([{ p: 'a', dosis: '1,5', plaga: ' trips ' }], prods) }
+    expect(corregida.items).toEqual([{ p: 'a', dosis: 1.5, plaga: 'trips', car: { n: 'Spinosad', c: 7, e: 10 } }])
+    const sim = curasConSimulada(curas, corregida, '1')
+    expect(sim).toHaveLength(2)
+    expect(libreDe('f1', 'mercado_interno', sim, prods)?.fecha).toBe('2026-11-17')
+    expect(libreDe('f1', 'mercado_interno', curasConSimulada(curas, { ...corregida, cu: ['f2'] }, '1'), prods)?.fecha).toBe('2026-11-08')
+  })
+  it('un ítem que ya estaba conserva la carencia de la etiqueta al aplicar; uno nuevo toma la actual', () => {
+    const viejo = { n: 'Spinosad', c: 3, e: 3 }
+    expect(itemsDeCura([{ p: 'a', dosis: '1', plaga: '', car: viejo }, { p: 'b', dosis: '2', plaga: '' }], prods)).toEqual([
+      { p: 'a', dosis: 1, car: viejo }, { p: 'b', dosis: 2, car: { n: 'Abamectina', c: 21, e: 28 } }])
+    expect(itemsDeCura([{ p: 'gone', dosis: '1', plaga: '' }], prods)).toEqual([{ p: 'gone', dosis: 1 }])
+  })
+  it('una cura nueva se suma sin sacar ninguna', () => {
+    const curas = [cura('1', '2026-11-10', ['f1'], 'b')]
+    expect(curasConSimulada(curas, curas[0].f, null)).toHaveLength(2)
   })
 })
 
