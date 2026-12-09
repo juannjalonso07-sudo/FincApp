@@ -12,18 +12,23 @@ import { uuidv7 } from '../../lib/ids'
 import { CeldaCuadro, Empty, Field, Fruit } from '../ui'
 import { ELEMENTOS, FORMAS, ICONO_ELEMENTO, MAX_TAM, anchoDe, esCultivo, largoDe, lugarPara, tamanoInicial, validarTamano, type Forma, type TipoElemento } from '../../domain/cuadros'
 import { Icon } from '../../ui/icons'
-import { MAX_COLS, asignarPlantas, etiquetaCuadro, filasNecesarias, lugaresLibres, mover, reacomodar, repartirCuadros, validarAlta, validarReparto, type PlantaAlta } from '../../domain/cuadros'
+import { MAX_COLS, asignarPlantas, etiquetaCuadro, faltanDatos, nroCuadro, filasNecesarias, lugaresLibres, mover, reacomodar, repartirCuadros, validarAlta, validarReparto, type PlantaAlta } from '../../domain/cuadros'
 
 const YEAR = new Date().getFullYear()
 /** Un cultivo en el formulario de finca nueva: `n` vacío = repartir solo. */
-interface PlantaForm { esp: string; var: string; n: string }
+interface PlantaForm { esp: string; var: string; n: string; mas?: boolean; anio?: string; cond?: string; tplan?: string; dh?: string; dp?: string }
+const nuevaPlanta = (esp: string): PlantaForm => ({ esp, var: '', n: '' })
+/** Número escrito con coma o punto; vacío o fuera de rango = undefined. */
+const numF = (t: string | undefined, min: number, max: number) => { const n = Number((t ?? '').trim().replace(',', '.')); return (t ?? '').trim() && n >= min && n <= max ? n : undefined }
+/** Campos de la finca que se pueden cargar al crearla (los mismos de "Datos de la finca"). */
+type DatosNueva = Pick<Finca, 'dom' | 'ha' | 'renspa' | 'rut' | 'rutVto' | 'catastro' | 'irr' | 'casa' | 'galpon' | 'luz'>
 const norm = (t: string) => t.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
 
 export function Fincas({ go, preset }: Nav) {
   const ask = useConfirm()
   const org = useAuth().org!, { store } = useData(), fincas = useFincas(), cuadros = usePlano(), vars = useRows<{ esp: string; n: string }>('variedad')
   const [sel, setSel] = useState<string | null>(preset?.fincaId ?? null), [brush, setBrush] = useState<string | null>(null), [q, setQ] = useState<string | null>(null)
-  const [nf, setNf] = useState({ n: '', dest: 'exportacion' as Dest, cols: '3', rows: '3' }), [plantas, setPlantas] = useState<PlantaForm[]>([{ esp: 'durazno', var: '', n: '' }]), [err, setErr] = useState<Record<string, string>>({}), [note, setNote] = useState<string | null>(null)
+  const [nf, setNf] = useState({ n: '', dest: 'exportacion' as Dest, cols: '3', rows: '3' }), [plantas, setPlantas] = useState<PlantaForm[]>([nuevaPlanta('durazno')]), [datosN, setDatosN] = useState<DatosNueva>({}), [verDatosN, setVerDatosN] = useState(true), [err, setErr] = useState<Record<string, string>>({}), [note, setNote] = useState<string | null>(null)
   const owner = can.manageFincas(org.role), left = fincasLeft(org.plan, fincas.length)
   const finca = fincas.find((f) => f.id === sel) ?? null
   const mine = finca ? cuadros.filter((c) => c.f.finca_id === finca.id) : []
@@ -40,13 +45,20 @@ export function Fincas({ go, preset }: Nav) {
     setErr(er); if (Object.keys(er).length) return
     if (left === 0) return setNote(`Tu plan ${PLAN_INFO[org.plan].name} permite ${PLAN_INFO[org.plan].maxFincas} finca. Pasá al plan Pro para cargar más.`)
     const id = uuidv7()
-    const items = [{ entity: 'finca', id, fields: { n: nf.n.trim().replace(/\s+/g, ' '), dest: nf.dest, cols, rows } as Record<string, unknown> }]
-    for (const q of asignarPlantas(cols, rows, pa)) items.push({ entity: 'cuadro', id: uuidv7(), fields: { finca_id: id, i: q.i, j: q.j, ha: 1, esp: q.esp, var: q.var, anio: YEAR, dens: null, estado: 'joven', nota: '' } })
+    const extra = Object.fromEntries(Object.entries(datosN).filter(([, v]) => v !== null && v !== undefined && v !== ''))
+    const items = [{ entity: 'finca', id, fields: { n: nf.n.trim().replace(/\s+/g, ' '), dest: nf.dest, cols, rows, ...extra } as Record<string, unknown> }]
+    for (const q of asignarPlantas(cols, rows, pa)) {
+      const pf = plantas[q.k], anio = numF(pf?.anio, 1951, YEAR + 1), dh = numF(pf?.dh, 0.1, 99), dp = numF(pf?.dp, 0.1, 99), cond = pf?.cond?.trim(), tplan = pf?.tplan?.trim()
+      items.push({ entity: 'cuadro', id: uuidv7(), fields: { finca_id: id, i: q.i, j: q.j, ha: 1, esp: q.esp, var: q.var, anio: anio && Number.isInteger(anio) ? anio : YEAR, dens: plantasHa(dh, dp), estado: anio && anio < YEAR - 2 ? 'produccion' : 'joven', nota: '',
+        ...(cond ? { cond } : {}), ...(tplan ? { tplan } : {}), ...(dh ? { dh } : {}), ...(dp ? { dp } : {}) } })
+    }
     // Variedades escritas a mano: quedan en la biblioteca del productor para los próximos cuadros.
     const nuevas = new Map<string, PlantaAlta>(); for (const p of pa) if (p.var && !libDe(p.esp).some((n) => norm(n) === norm(p.var))) nuevas.set(`${p.esp}:${norm(p.var)}`, p)
     for (const p of nuevas.values()) items.push({ entity: 'variedad', id: uuidv7(), fields: { esp: p.esp, n: p.var } })
     await store.patchMany(items)
-    setNf({ ...nf, n: '' }); setPlantas([{ esp: plantas[0]?.esp ?? 'durazno', var: '', n: '' }]); setSel(id)
+    setNf({ ...nf, n: '' }); setPlantas([nuevaPlanta(plantas[0]?.esp ?? 'durazno')]); setDatosN({}); setSel(id); setQ(null)
+    // Llevar a la finca recién creada: ahí se completan sus datos y los de cada cuadro.
+    setTimeout(() => document.getElementById('finca-sel')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80)
   }
   const paint = async (c: { id: string; f: Cuadro }) => {
     if (brush && esCultivo(c.f)) await store.patch('cuadro', c.id, { esp: brush, estado: c.f.estado === 'vacio' ? 'joven' : c.f.estado, ...(c.f.esp === brush ? {} : { var: '', pie: '' }) })
@@ -85,14 +97,14 @@ export function Fincas({ go, preset }: Nav) {
   const totalNueva = (Number(nf.cols) || 0) * (Number(nf.rows) || 0)
   const reparto = repartirCuadros(totalNueva, plantas.map((p) => (p.n.trim() ? Number(p.n) : null)))
   const setPlanta = (k: number, p: Partial<PlantaForm>) => setPlantas(plantas.map((x, i) => (i === k ? { ...x, ...p } : x)))
-  const tocarCultivo = (esp: string) => setPlantas(plantas.some((p) => p.esp === esp) ? plantas.filter((p) => p.esp !== esp) : [...plantas, { esp, var: '', n: '' }])
+  const tocarCultivo = (esp: string) => setPlantas(plantas.some((p) => p.esp === esp) ? plantas.filter((p) => p.esp !== esp) : [...plantas, nuevaPlanta(esp)])
 
   return <div className="page wide"><h1>Fincas y cuadros</h1><p className="muted">Armá tu finca como una grilla: cada cuadro tiene su cultivo, variedad, pie, conducción y año de plantación.</p>
     <div className="list">{fincas.length === 0 && <Empty>Todavía no cargaste ninguna finca.</Empty>}
       {fincas.map((f) => <div key={f.id} className={`row clickable ${sel === f.id ? 'on' : ''}`} onClick={() => { setSel(f.id); setQ(null) }}><strong>{f.f.n}</strong><span className="muted">{DEST[f.f.dest]}</span>{(() => { const r = estadoRut(f.f.rutVto, todayISO()); return r && r.estado !== 'vigente' ? <span className={`pill2 ${r.estado === 'vencido' ? 'bad' : 'warn'}`}>{textoRut(r)}</span> : null })()}
         {owner && <button className="link bad" onClick={async (e) => { e.stopPropagation(); if (await ask({ title: `¿Quitar la finca “${f.f.n}”?`, body: 'Se quitan también sus cuadros. Las curas, riegos y cosechas cargadas quedan en el historial.', ok: 'Quitar finca', danger: true })) { void store.remove('finca', f.id); cuadros.filter((c) => c.f.finca_id === f.id).forEach((c) => void store.remove('cuadro', c.id)); setSel(null) } }}>Quitar</button>}</div>)}</div>
 
-    {finca && <section className="card"><div className="between"><div><h2>{finca.f.n}</h2><p className="muted">{cultivos.length} cuadros · {ha.toLocaleString('es-AR')} ha{mine.length > cultivos.length ? ` · ${mine.length - cultivos.length} ${mine.length - cultivos.length === 1 ? 'elemento' : 'elementos'} en el plano` : ''}</p></div></div>
+    {finca && <section className="card" id="finca-sel"><div className="between"><div><h2>{finca.f.n}</h2><p className="muted">{cultivos.length} cuadros · {ha.toLocaleString('es-AR')} ha{mine.length > cultivos.length ? ` · ${mine.length - cultivos.length} ${mine.length - cultivos.length === 1 ? 'elemento' : 'elementos'} en el plano` : ''}</p></div></div>
       <DatosFinca key={`d${finca.id}`} finca={finca} owner={owner} haCuadros={ha} onMapa={() => go('mapa', { fincaId: finca.id })} />
       <p className="muted small">Elegí un cultivo para “pintar” cuadros con un toque, o tocá un cuadro para editar su variedad.</p>
       <div className="chips" role="group" aria-label="Pincel de cultivo"><button className={`chip ${brush === null ? 'on' : ''}`} onClick={() => setBrush(null)}>Editar cuadro</button>
@@ -105,8 +117,9 @@ export function Fincas({ go, preset }: Nav) {
               <CeldaCuadro c={c.f} cols={finca.f.cols} fruta={22} /></button> })}</div>
       {owner && <div className="plano-add"><span className="muted small">Agregar al plano:</span><div className="chips" role="group" aria-label="Agregar al plano">{(Object.keys(ELEMENTOS) as TipoElemento[]).map((t) => <button key={t} type="button" className="chip" onClick={() => void agregarElemento(t)}><Icon n={ICONO_ELEMENTO[t]} size={16} />{ELEMENTOS[t]}</button>)}</div></div>}
       {cell && cell.f.tipo && <ElementoEditor key={cell.id} c={cell} owner={owner} onClose={() => setQ(null)} onTamano={(w, h) => cambiarTamano(cell, w, h)} onMove={(di, dj) => void moverCuadro(cell.id, di, dj)} onRemove={() => void quitarCuadro(cell)} cols={finca.f.cols} />}
-      {cell && !cell.f.tipo && <CuadroEditor key={cell.id} onTamano={(w, h) => cambiarTamano(cell, w, h)} c={cell} cols={finca.f.cols} owner={owner} lib={vars.map((v) => v.f).filter((v) => v.esp === cell.f.esp).map((v) => v.n)} onClose={() => setQ(null)}
+      {cell && !cell.f.tipo && <CuadroEditor key={cell.id} datos={can.editCuadroDatos(org.role)} onTamano={(w, h) => cambiarTamano(cell, w, h)} c={cell} cols={finca.f.cols} owner={owner} lib={vars.map((v) => v.f).filter((v) => v.esp === cell.f.esp).map((v) => v.n)} onClose={() => setQ(null)}
         onMove={(di, dj) => void moverCuadro(cell.id, di, dj)} onRemove={() => void quitarCuadro(cell)} />}
+      <DatosCuadros key={`dc${finca.id}`} cultivos={cultivos} cols={finca.f.cols} sel={q} onEditar={(id) => { setBrush(null); setQ(id); setTimeout(() => document.getElementById('cuadro-editor')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60) }} />
       {owner && <OrganizarCuadros key={finca.id} finca={finca} mine={mine} />}
     </section>}
 
@@ -117,17 +130,29 @@ export function Fincas({ go, preset }: Nav) {
         <span className="pa-n"><Fruit esp={p.esp} px={18} /><strong>{ESP[p.esp]?.n}</strong></span>
         <label className="field pa-var"><span>Variedad</span><input list={`va-${p.esp}`} value={p.var} maxLength={60} onChange={(e) => setPlanta(k, { var: e.target.value })} placeholder={`Elegí o escribí${(VARS[p.esp] ?? [])[0] ? ` (ej.: ${VARS[p.esp][0]})` : ''}`} /><datalist id={`va-${p.esp}`}>{libDe(p.esp).map((n) => <option key={n} value={n} />)}</datalist></label>
         <label className="field pa-cant"><span>Cuadros</span><input inputMode="numeric" value={p.n} placeholder={reparto[k] > 0 ? String(reparto[k]) : ''} onChange={(e) => setPlanta(k, { n: e.target.value.replace(/\D/g, '') })} aria-label={`Cuadros de ${ESP[p.esp]?.n}${p.var ? ` ${p.var}` : ''}`} /></label>
-        <span className="pa-acc"><button type="button" className="link" onClick={() => setPlantas([...plantas.slice(0, k + 1), { esp: p.esp, var: '', n: '' }, ...plantas.slice(k + 1)])}>+ Otra variedad</button>
-          <button type="button" className="link bad" aria-label={`Quitar ${ESP[p.esp]?.n}${p.var ? ` ${p.var}` : ''}`} onClick={() => setPlantas(plantas.filter((_, i) => i !== k))}>Quitar</button></span></div>)}
+        <span className="pa-acc"><button type="button" className="link" onClick={() => setPlantas([...plantas.slice(0, k + 1), nuevaPlanta(p.esp), ...plantas.slice(k + 1)])}>+ Otra variedad</button>
+          <button type="button" className="link" aria-expanded={!!p.mas} onClick={() => setPlanta(k, { mas: !p.mas })}>{p.mas ? '− Menos datos' : '+ Año, conducción y marco'}</button>
+          <button type="button" className="link bad" aria-label={`Quitar ${ESP[p.esp]?.n}${p.var ? ` ${p.var}` : ''}`} onClick={() => setPlantas(plantas.filter((_, i) => i !== k))}>Quitar</button></span>
+        {p.mas && <div className="pa-mas" role="group" aria-label={`Datos de los cuadros de ${ESP[p.esp]?.n}${p.var ? ` ${p.var}` : ''}`}>
+          <label className="field"><span>Año de plantación</span><input inputMode="numeric" value={p.anio ?? ''} placeholder={String(YEAR)} onChange={(e) => setPlanta(k, { anio: e.target.value.replace(/\D/g, '').slice(0, 4) })} /></label>
+          <label className="field"><span>Conducción</span><input list={`pc-${k}`} value={p.cond ?? ''} maxLength={60} placeholder={condDe(p.esp)[0] ? `Ej.: ${condDe(p.esp)[0]}` : ''} onChange={(e) => setPlanta(k, { cond: e.target.value })} /><datalist id={`pc-${k}`}>{condDe(p.esp).map((o) => <option key={o} value={o} />)}</datalist></label>
+          <label className="field"><span>Tipo de plantación</span><input list={`pt-${k}`} value={p.tplan ?? ''} maxLength={60} placeholder="Ej.: Tradicional" onChange={(e) => setPlanta(k, { tplan: e.target.value })} /><datalist id={`pt-${k}`}>{TIPOS_PLANTACION.map((o) => <option key={o} value={o} />)}</datalist></label>
+          <label className="field"><span>Entre hileras (m)</span><input inputMode="decimal" value={p.dh ?? ''} placeholder="Ej.: 4" onChange={(e) => setPlanta(k, { dh: e.target.value })} /></label>
+          <label className="field"><span>Entre plantas (m)</span><input inputMode="decimal" value={p.dp ?? ''} placeholder="Ej.: 2" onChange={(e) => setPlanta(k, { dp: e.target.value })} /></label>
+          {plantasHa(numF(p.dh, 0.1, 99), numF(p.dp, 0.1, 99)) && <p className="muted small">Unas {plantasHa(numF(p.dh, 0.1, 99), numF(p.dp, 0.1, 99))!.toLocaleString('es-AR')} plantas por hectárea.</p>}
+          <p className="muted small">Se copia a todos los cuadros de {ESP[p.esp]?.n.toLowerCase()}{p.var ? ` ${p.var}` : ''}. Hileras, pie y vivero se cargan en cada cuadro.</p></div>}</div>)}
         <p className="muted small">{plantas.length > 1 ? `Los ${totalNueva} cuadros se reparten entre los cultivos; cambiá los números si querés otra cuenta.` : 'Si no sabés la variedad, dejala vacía y la cargás después en cada cuadro.'} Una variedad que no está en la lista se guarda en tu biblioteca.</p></div>}
       {err.cult && <p className="err" role="alert">{err.cult}</p>}
       <div className="two"><Field label="Cuadros de ancho" error={err.cols}><input inputMode="numeric" value={nf.cols} onChange={(e) => setNf({ ...nf, cols: e.target.value })} /></Field><Field label="Cuadros de largo" error={err.rows}><input inputMode="numeric" value={nf.rows} onChange={(e) => setNf({ ...nf, rows: e.target.value })} /></Field></div>
       <Field label="Destino habitual"><select value={nf.dest} onChange={(e) => setNf({ ...nf, dest: e.target.value as Dest })}>{Object.entries(DEST).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
+      <details className="datos-finca" open={verDatosN} onToggle={(e) => setVerDatosN((e.target as HTMLDetailsElement).open)}>
+        <summary><strong>Datos de la finca</strong> <span className="muted small">Opcional: domicilio, RENSPA, RUT, catastro, riego… Podés completarlos después.</span></summary>
+        <CamposFinca f={datosN} editable set={(p) => setDatosN((d) => ({ ...d, ...p }))} haCuadros={0} /></details>
       {note && <p className="err" role="alert">{note}</p>}<button className="btn primary">Guardar finca</button></form>
       : <p className="muted">Solo el Dueño puede crear o quitar fincas. Vos podés cargar curaciones, riegos y cosechas.</p>}</div>
 }
 
-function CuadroEditor({ c, cols, owner, lib, onClose, onMove, onRemove, onTamano }: { c: { id: string; f: Cuadro }; cols: number; owner: boolean; lib: string[]; onClose(): void; onMove(di: number, dj: number): void; onRemove(): void; onTamano(w: number, h: number): Promise<string | null> }) {
+function CuadroEditor({ c, cols, owner, datos, lib, onClose, onMove, onRemove, onTamano }: { c: { id: string; f: Cuadro }; cols: number; owner: boolean; datos: boolean; lib: string[]; onClose(): void; onMove(di: number, dj: number): void; onRemove(): void; onTamano(w: number, h: number): Promise<string | null> }) {
   const { store } = useData(), [s, setS] = useState(''), [web, setWeb] = useState<string[] | null>(null), [msg, setMsg] = useState<string | null>(null), [busy, setBusy] = useState(false), [open, setOpen] = useState(!c.f.var)
   const set = (p: Partial<Cuadro>) => store.patch('cuadro', c.id, p as Record<string, unknown>)
   const all = [...new Set([...(VARS[c.f.esp] ?? []), ...lib])], hit = all.filter((n) => !s || norm(n).includes(norm(s))), exact = all.some((n) => norm(n) === norm(s))
@@ -138,7 +163,7 @@ function CuadroEditor({ c, cols, owner, lib, onClose, onMove, onRemove, onTamano
     try { const r = await fetch(`https://es.wikipedia.org/w/api.php?action=opensearch&limit=8&format=json&origin=*&search=${encodeURIComponent(`${ESP[c.f.esp]?.n} ${s.trim() || 'variedad'}`)}`); const j = await r.json(); const t = [...new Set<string>((j[1] ?? []).map((x: string) => x.replace(/\s*\(.*\)$/, '')))]; setWeb(t); if (!t.length) setMsg('No encontré resultados. Podés agregarla escribiendo el nombre.') }
     catch { setMsg('No se pudo buscar ahora. Revisá la conexión o agregala escribiendo el nombre.') } finally { setBusy(false) }
   }
-  return <div className="editor"><div className="between"><h3>Editar {etiquetaCuadro(c.f, cols).toLowerCase().startsWith('cuadro') ? etiquetaCuadro(c.f, cols).toLowerCase() : `“${etiquetaCuadro(c.f, cols)}”`}</h3><button className="link" onClick={onClose}>Cerrar</button></div>
+  return <div className="editor" id="cuadro-editor"><div className="between"><h3>Editar {etiquetaCuadro(c.f, cols).toLowerCase().startsWith('cuadro') ? etiquetaCuadro(c.f, cols).toLowerCase() : `“${etiquetaCuadro(c.f, cols)}”`}</h3><button className="link" onClick={onClose}>Cerrar</button></div>
     {owner && <Field label="Nombre del cuadro (opcional)"><input key={`n${c.f.nom ?? ''}`} defaultValue={c.f.nom ?? ''} maxLength={40} placeholder="Ej.: Lote del fondo" onBlur={(e) => { const v = e.target.value.trim().replace(/\s+/g, ' '); if (v !== (c.f.nom ?? '')) void set({ nom: v }) }} /></Field>}
     <div className="two"><Field label="Cultivo"><select disabled={!owner} value={c.f.esp} onChange={(e) => { void set({ esp: e.target.value, var: '', pie: '' }); setOpen(true) }}>{Object.keys(ESP).map((k) => <option key={k} value={k}>{ESP[k].n}</option>)}</select></Field>
       <Field label="Estado"><select value={c.f.estado} onChange={(e) => void set({ estado: e.target.value as Cuadro['estado'] })}><option value="vacio">Vacío</option><option value="joven">Joven</option><option value="produccion">En producción</option></select></Field></div>
@@ -149,7 +174,7 @@ function CuadroEditor({ c, cols, owner, lib, onClose, onMove, onRemove, onTamano
       {msg && <p className="err" role="alert">{msg}</p>}{web && <><div className="chips">{web.map((n) => <button key={n} className="chip" onClick={() => void pick(n, true)}>+ {n}</button>)}</div><p className="muted small">Resultados de Wikipedia. Al tocar uno se guarda en tu biblioteca y queda disponible sin conexión.</p></>}</div>}
     <div className="two"><Field label="Año de plantación"><input disabled={!owner} inputMode="numeric" key={`a${c.f.anio}`} defaultValue={c.f.anio} onBlur={(e) => { const n = Number(e.target.value); if (Number.isInteger(n) && n > 1950 && n <= YEAR + 1) void set({ anio: n }); else e.target.value = String(c.f.anio) }} /></Field>
       <Field label="Superficie del cuadro (ha)"><input disabled={!owner} inputMode="decimal" key={`h${c.f.ha}`} defaultValue={c.f.ha} onBlur={(e) => { const n = Number(e.target.value.replace(',', '.')); if (n > 0 && n < 10000) void set({ ha: n }); else e.target.value = String(c.f.ha) }} /></Field></div>
-    <ComoPlantado c={c} owner={owner} set={set} />
+    <ComoPlantado c={c} owner={datos} set={set} />
     {owner && <TamanoForma c={c} onTamano={onTamano} onForma={(f) => void set({ forma: f })} />}
     {owner ? <div className="between wrap"><div className="quick" role="group" aria-label="Mover el cuadro"><span className="muted small">Mover:</span>
         <button type="button" className="btn small" aria-label="Mover a la izquierda" disabled={c.f.i === 0} onClick={() => onMove(-1, 0)}>←</button>
@@ -157,7 +182,7 @@ function CuadroEditor({ c, cols, owner, lib, onClose, onMove, onRemove, onTamano
         <button type="button" className="btn small" aria-label="Mover abajo" onClick={() => onMove(0, 1)}>↓</button>
         <button type="button" className="btn small" aria-label="Mover a la derecha" disabled={c.f.i + anchoDe(c.f) >= cols} onClick={() => onMove(1, 0)}>→</button></div>
       <button type="button" className="link bad" onClick={onRemove}>Quitar cuadro</button></div>
-      : <p className="muted small">El cultivo, las hectáreas, cómo está plantado y la ubicación del cuadro los cambia el Dueño.</p>}</div>
+      : <p className="muted small">El cultivo, el año, la superficie, el nombre y el lugar en el plano los cambia el Dueño.</p>}</div>
 }
 
 /** Tamaño en el plano (casillas de ancho y de largo) y forma. Es solo el dibujo: las hectáreas se cargan aparte. */
@@ -234,34 +259,62 @@ function ComoPlantado({ c, owner, set }: { c: { id: string; f: Cuadro }; owner: 
 /** Datos de la finca: domicilio, hectáreas, ubicación, RENSPA, RUT con su vencimiento, catastro, derecho de riego y si tiene casa, galpón y luz. Los edita el Dueño. */
 function DatosFinca({ finca, owner, haCuadros, onMapa }: { finca: { id: string; f: Finca }; owner: boolean; haCuadros: number; onMapa(): void }) {
   const { store } = useData(), f = finca.f, set = (p: Partial<Finca>) => store.patch('finca', finca.id, p as Record<string, unknown>)
-  const cargados = [f.dom, f.renspa, f.rut, f.rutVto, f.catastro, f.irr].filter((x) => x?.trim()).length + [f.casa, f.galpon, f.luz].filter((x) => x !== undefined).length
-  const [open, setOpen] = useState(cargados === 0 && owner), [warnRenspa, setWarnRenspa] = useState(false)
-  const rut = estadoRut(f.rutVto, todayISO()), u = ubicacionFinca(f)
-  const texto = (k: 'dom' | 'renspa' | 'rut' | 'catastro' | 'irr', label: string, ph: string, max = 60, extra?: (v: string) => void) =>
-    <Field label={label}><input disabled={!owner} key={`${k}${f[k] ?? ''}`} defaultValue={f[k] ?? ''} maxLength={max} placeholder={ph}
-      onBlur={(e) => { const v = e.target.value.trim().replace(/\s+/g, ' '); extra?.(v); if (v !== (f[k] ?? '')) void set({ [k]: v }) }} /></Field>
-  const siNo = (k: 'casa' | 'galpon' | 'luz', label: string) => <div className="field"><span>{label}</span><div className="chips" role="group" aria-label={label}>
-    {([true, false] as const).map((b) => <button type="button" key={String(b)} disabled={!owner} className={`chip ${f[k] === b ? 'on' : ''}`} aria-pressed={f[k] === b} onClick={() => void set({ [k]: f[k] === b ? null : b })}>{b ? 'Sí' : 'No'}</button>)}</div></div>
+  const cargados = [f.dom, f.renspa, f.rut, f.rutVto, f.catastro, f.irr].filter((x) => x?.trim()).length + [f.casa, f.galpon, f.luz].filter((x) => x != null).length
+  const [open, setOpen] = useState(cargados === 0 && owner)
+  const rut = estadoRut(f.rutVto, todayISO())
   return <details className="datos-finca" open={open} onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)}>
     <summary><strong>Datos de la finca</strong> <span className="muted small">{cargados ? `${cargados} de 9 cargados` : 'RENSPA, RUT, catastro, riego…'}</span>
       {rut && rut.estado !== 'vigente' && <span className={`pill2 ${rut.estado === 'vencido' ? 'bad' : 'warn'}`}>{textoRut(rut)}</span>}</summary>
-    <div className="datos-grid">
+    <CamposFinca f={f} editable={owner} set={(p) => void set(p)} haCuadros={haCuadros} onMapa={onMapa} />
+  </details>
+}
+
+/** Los campos de "Datos de la finca". Sirve para una finca ya guardada y para el alta (sin finca todavía no hay ubicación). */
+function CamposFinca({ f, editable, set, haCuadros, onMapa }: { f: Partial<Finca>; editable: boolean; set(p: Partial<Finca>): void; haCuadros: number; onMapa?(): void }) {
+  const [warnRenspa, setWarnRenspa] = useState(false), owner = editable
+  const rut = estadoRut(f.rutVto, todayISO()), u = f.n ? ubicacionFinca(f as Finca) : null
+  const texto = (k: 'dom' | 'renspa' | 'rut' | 'catastro' | 'irr', label: string, ph: string, max = 60, extra?: (v: string) => void) =>
+    <Field label={label}><input disabled={!owner} key={`${k}${f[k] ?? ''}`} defaultValue={f[k] ?? ''} maxLength={max} placeholder={ph}
+      onBlur={(e) => { const v = e.target.value.trim().replace(/\s+/g, ' '); extra?.(v); if (v !== (f[k] ?? '')) set({ [k]: v }) }} /></Field>
+  const siNo = (k: 'casa' | 'galpon' | 'luz', label: string) => <div className="field"><span>{label}</span><div className="chips" role="group" aria-label={label}>
+    {([true, false] as const).map((b) => <button type="button" key={String(b)} disabled={!owner} className={`chip ${f[k] === b ? 'on' : ''}`} aria-pressed={f[k] === b} onClick={() => set({ [k]: f[k] === b ? null : b })}>{b ? 'Sí' : 'No'}</button>)}</div></div>
+  return <div className="datos-grid">
       {texto('dom', 'Domicilio', 'Ej.: Ruta 7 km 1050, Rivadavia, Mendoza', 120)}
       <div className="two"><Field label="Hectáreas totales"><input disabled={!owner} inputMode="decimal" key={`ha${f.ha ?? ''}`} defaultValue={f.ha != null ? String(f.ha).replace('.', ',') : ''} placeholder={haCuadros ? `Los cuadros suman ${haCuadros.toLocaleString('es-AR')}` : 'Ej.: 12,5'}
-          onBlur={(e) => { const t = e.target.value.trim(), n = Number(t.replace(',', '.')); if (!t) { if (f.ha != null) void set({ ha: null as unknown as number }); return } if (n > 0 && n < 100000) { if (n !== f.ha) void set({ ha: n }) } else e.target.value = f.ha != null ? String(f.ha).replace('.', ',') : '' }} /></Field>
-        <div className="field"><span>Ubicación satelital</span>{u ? <span className="coord">{textoCoord(u)} <button type="button" className="link" onClick={onMapa}>Ver en el mapa</button></span>
+          onBlur={(e) => { const t = e.target.value.trim(), n = Number(t.replace(',', '.')); if (!t) { if (f.ha != null) set({ ha: null as unknown as number }); return } if (n > 0 && n < 100000) { if (n !== f.ha) set({ ha: n }) } else e.target.value = f.ha != null ? String(f.ha).replace('.', ',') : '' }} /></Field>
+        <div className="field"><span>Ubicación satelital</span>{!onMapa ? <span className="muted small coord">La marcás en el Mapa después de guardar la finca.</span>
+          : u ? <span className="coord">{textoCoord(u)} <button type="button" className="link" onClick={onMapa}>Ver en el mapa</button></span>
           : <button type="button" className="btn small" onClick={onMapa}>Marcala en el mapa</button>}</div></div>
-      {!f.geo?.length && <p className="muted small">Si dibujás el contorno en el Mapa, las hectáreas se calculan solas.</p>}
+      {onMapa && !f.geo?.length && <p className="muted small">Si dibujás el contorno en el Mapa, las hectáreas se calculan solas.</p>}
       <div className="two">{texto('renspa', 'RENSPA (SENASA)', 'Ej.: 13.012.0.00456/00', 30, (v) => setWarnRenspa(!!v && !renspaValido(v)))}
         {texto('catastro', 'Número de catastro', 'Ej.: 10-99-00-1200-123456', 60)}</div>
       {warnRenspa && <p className="muted small">El RENSPA suele tener la forma 13.012.0.00456/00. Revisalo; igual quedó guardado.</p>}
       <div className="two">{texto('rut', 'RUT (Registro Único de Tierras)', 'Número de inscripción', 40)}
-        <Field label="Vencimiento del RUT"><input type="date" disabled={!owner} key={`rv${f.rutVto ?? ''}`} defaultValue={f.rutVto ?? ''} onBlur={(e) => { const v = e.target.value; if (v !== (f.rutVto ?? '')) void set({ rutVto: v }) }} /></Field></div>
+        <Field label="Vencimiento del RUT"><input type="date" disabled={!owner} key={`rv${f.rutVto ?? ''}`} defaultValue={f.rutVto ?? ''} onBlur={(e) => { const v = e.target.value; if (v !== (f.rutVto ?? '')) set({ rutVto: v }) }} /></Field></div>
       {rut && rut.estado !== 'vigente' && <p className={rut.estado === 'vencido' ? 'err' : 'muted small'} role="status">{rut.estado === 'vencido' ? `Venció el ${fmtDate(f.rutVto!)}. Renovalo y cargá la fecha nueva.` : `${textoRut(rut)}. Conviene empezar el trámite de renovación.`}</p>}
       {texto('irr', 'Número de irrigación (derecho de riego)', 'Ej.: código de cauce y padrón de Irrigación', 60)}
       <div className="three">{siNo('casa', '¿Tiene casa?')}{siNo('galpon', '¿Tiene galpón?')}{siNo('luz', '¿Tiene corriente eléctrica?')}</div>
       {!owner && <p className="muted small">Estos datos los carga el Dueño.</p>}
-    </div></details>
+    </div>
+}
+
+/** Lista de los cuadros con sus datos (año, superficie, hileras, marco, conducción…) para ver de un vistazo qué falta y completarlo. */
+function DatosCuadros({ cultivos, cols, sel, onEditar }: { cultivos: { id: string; f: Cuadro }[]; cols: number; sel: string | null; onEditar(id: string): void }) {
+  const lista = [...cultivos].sort((a, b) => nroCuadro(a.f, cols) - nroCuadro(b.f, cols)), faltan = (c: Cuadro) => faltanDatos(c)
+  const completos = lista.filter((c) => !faltan(c.f).length).length
+  // Abierta mientras falten datos (la lista llega después del primer render), salvo que la persona la cierre.
+  const [open, setOpen] = useState<boolean | null>(null), abierta = open ?? completos < lista.length
+  if (!lista.length) return null
+  const coma = (n: number | null | undefined) => String(n ?? '').replace('.', ',')
+  return <details className="datos-finca" open={abierta} onToggle={(e) => { const o = (e.target as HTMLDetailsElement).open; if (o !== abierta) setOpen(o) }}>
+    <summary><strong>Datos de los cuadros</strong> <span className="muted small">{completos === lista.length ? 'Todos completos' : `${completos} de ${lista.length} completos`}</span></summary>
+    <div className="dq-lista">{lista.map((c) => { const f = c.f, falta = faltan(f), dens = f.dens ?? plantasHa(f.dh, f.dp)
+      const datos = [f.anio ? `Plantado en ${f.anio}` : '', f.ha ? `${coma(f.ha)} ha` : '', f.hil ? `${f.hil} hileras` : '', f.dh && f.dp ? `Marco ${coma(f.dh)} × ${coma(f.dp)} m` : f.dh ? `${coma(f.dh)} m entre hileras` : '', dens ? `${dens.toLocaleString('es-AR')} pl/ha` : '', f.cond ?? '', f.tplan ?? '', f.pie ? `Pie ${f.pie}` : ''].filter(Boolean)
+      return <div key={c.id} className={`dq-fila ${sel === c.id ? 'on' : ''}`}><Fruit esp={f.esp} px={20} />
+        <div className="dq-txt"><strong>{etiquetaCuadro(f, cols)} · {ESP[f.esp]?.n ?? 'Sin cultivo'}{f.var ? ` ${f.var}` : ''}</strong>
+          <small className="muted">{datos.join(' · ')}</small>{falta.length > 0 && <small className="dq-falta">Falta: {falta.join(', ')}</small>}</div>
+        <button type="button" className={`btn small ${falta.length ? 'primary' : ''}`} onClick={() => onEditar(c.id)} aria-label={`${falta.length ? 'Completar' : 'Editar'} ${etiquetaCuadro(f, cols)}`}>{falta.length ? 'Completar' : 'Editar'}</button></div> })}</div>
+  </details>
 }
 
 function OrganizarCuadros({ finca, mine }: { finca: { id: string; f: { cols: number; rows: number } }; mine: { id: string; f: Cuadro }[] }) {
