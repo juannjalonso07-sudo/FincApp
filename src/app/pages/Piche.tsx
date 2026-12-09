@@ -4,6 +4,7 @@ import { supabase } from '../../supabase/client'
 import { go, href, useRoute } from '../router'
 import { PLAN_INFO } from '../../plans/plans'
 import { Icon } from '../../ui/icons'
+import { MARGEN, leerPos, soltarBoton, topDe, type PosBoton } from '../pichePos'
 
 export interface Msg { role: 'user' | 'assistant'; content: string }
 const MAX_HIST = 39            // la Edge Function acepta hasta 40 y siempre impar (empieza y termina con el usuario)
@@ -38,8 +39,16 @@ export function Texto({ t }: { t: string }) {
 
 /** Botón flotante de Piche: está en todas las pantallas y abre el chat en un panel al costado (en el celular, a pantalla completa).
  *  El panel queda montado después de abrirlo, así una respuesta que llega con el panel cerrado no se pierde. */
+const CLAVE_POS = 'fincapp.piche.pos'
+const enCelular = () => matchMedia('(max-width: 720px)').matches
+/** Espacio que se deja abajo: en el celular, la barra de pestañas. */
+const abajoLibre = () => enCelular() ? 84 : 16
+
 export function PicheFlotante() {
   const route = useRoute(), [abierto, setAbierto] = useState(false), [usado, setUsado] = useState(false), [nueva, setNueva] = useState(false)
+  const [pos, setPos] = useState<PosBoton | null>(() => leerPos(localStorage.getItem(CLAVE_POS)))
+  const [arrastre, setArrastre] = useState<{ left: number; top: number } | null>(null), [, setTam] = useState(0)
+  const drag = useRef<{ dx: number; dy: number; x0: number; y0: number; movio: boolean } | null>(null), recienMovido = useRef(false)
   const abrir = () => { setAbierto(true); setUsado(true); setNueva(false) }
   // Enlaces viejos a #/piche: abren el panel sobre Inicio.
   useEffect(() => { if (route.page === 'piche') { abrir(); go('inicio') } }, [route.page])
@@ -48,8 +57,36 @@ export function PicheFlotante() {
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setAbierto(false) }
     addEventListener('keydown', esc); return () => removeEventListener('keydown', esc)
   }, [abierto])
+  useEffect(() => { const f = () => setTam(innerWidth * 10000 + innerHeight); addEventListener('resize', f); return () => removeEventListener('resize', f) }, [])
+
+  // Mantener apretado y arrastrar mueve el botón; un toque sin moverlo abre el chat.
+  const bajar = (e: React.PointerEvent<HTMLButtonElement>) => {
+    const r = e.currentTarget.getBoundingClientRect()
+    drag.current = { dx: e.clientX - r.left, dy: e.clientY - r.top, x0: e.clientX, y0: e.clientY, movio: false }
+    e.currentTarget.setPointerCapture(e.pointerId)
+  }
+  const mover = (e: React.PointerEvent<HTMLButtonElement>) => {
+    const d = drag.current; if (!d) return
+    if (!d.movio && Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < 8) return
+    d.movio = true
+    const r = e.currentTarget.getBoundingClientRect()
+    setArrastre({ left: Math.min(Math.max(e.clientX - d.dx, 0), innerWidth - r.width), top: Math.min(Math.max(e.clientY - d.dy, 0), innerHeight - r.height) })
+  }
+  const soltar = (e: React.PointerEvent<HTMLButtonElement>) => {
+    const d = drag.current; drag.current = null
+    if (!d?.movio) return
+    const r = e.currentTarget.getBoundingClientRect()
+    const p = soltarBoton(r.left + r.width / 2, r.top + r.height / 2, innerWidth, innerHeight, r.height, abajoLibre())
+    setPos(p); setArrastre(null); localStorage.setItem(CLAVE_POS, JSON.stringify(p)); recienMovido.current = true
+  }
+  const estilo: React.CSSProperties | undefined = arrastre ? { left: arrastre.left, top: arrastre.top, right: 'auto', bottom: 'auto' }
+    : pos ? { top: topDe(pos, innerHeight, 56, abajoLibre()), bottom: 'auto', ...(pos.lado === 'izq' ? { left: MARGEN, right: 'auto' } : { right: MARGEN, left: 'auto' }) } : undefined
+
   return <>
-    {!abierto && <button className="piche-fab" onClick={abrir} aria-label="Abrir Piche, tu asistente del campo" title="Preguntale a Piche">
+    {!abierto && <button className={`piche-fab ${arrastre ? 'moviendo' : ''} ${pos?.lado === 'izq' ? 'izq' : ''}`} style={estilo}
+      onPointerDown={bajar} onPointerMove={mover} onPointerUp={soltar} onPointerCancel={() => { drag.current = null; setArrastre(null) }}
+      onClick={() => { if (recienMovido.current) { recienMovido.current = false; return } abrir() }}
+      aria-label="Abrir Piche, tu asistente del campo" title="Tocá para preguntarle a Piche. Mantenelo apretado y arrastralo para moverlo.">
       <Icon n="piche" size={28} /><span>Piche</span>{nueva && <i className="piche-punto" aria-label="Respuesta nueva" />}</button>}
     {usado && <aside className={`piche-panel ${abierto ? 'abierto' : ''}`} role="dialog" aria-modal="false" aria-label="Piche, tu asistente del campo" hidden={!abierto}>
       <PicheChat abierto={abierto} onCerrar={() => setAbierto(false)} onRespuesta={() => { if (!abierto) setNueva(true) }} />
