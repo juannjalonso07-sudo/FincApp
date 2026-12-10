@@ -26,7 +26,7 @@ export function Reportes({ go }: Nav) {
       let y = 30
       for (const t of tablas) {
         d.setFont('helvetica', 'bold'); d.setFontSize(12); d.setTextColor(...monte); d.text(`${t.titulo} (${t.filas.length})`, 14, y)
-        autoTable(d, { startY: y + 3, head: [t.cols], body: t.filas.length ? t.filas.map((r) => r.map(String)) : [[{ content: 'Sin registros en esta temporada.', colSpan: t.cols.length }]] as any, styles: { fontSize: t.cols.length > 12 ? 6.5 : 8, cellPadding: t.cols.length > 12 ? 1.1 : 1.6 }, headStyles: { fillColor: monte }, alternateRowStyles: { fillColor: [244, 246, 242] }, margin: { left: 14, right: 14 } })
+        autoTable(d, { startY: y + 3, head: [t.cols], body: t.filas.length ? t.filas.map((r) => r.map(String)) : [[{ content: 'Sin registros en esta temporada.', colSpan: t.cols.length }]] as any, styles: { fontSize: t.cols.length > 18 ? 5.8 : t.cols.length > 12 ? 6.5 : 8, cellPadding: t.cols.length > 12 ? 1.1 : 1.6 }, headStyles: { fillColor: monte }, alternateRowStyles: { fillColor: [244, 246, 242] }, margin: { left: 14, right: 14 } })
         y = (d as any).lastAutoTable.finalY + 10; if (y > 180) { d.addPage(); y = 16 }
       }
       const n = d.getNumberOfPages(); for (let i = 1; i <= n; i++) { d.setPage(i); d.setFontSize(8); d.setTextColor(120); d.text(`Página ${i} de ${n} · Las carencias salen de lo que cargó el productor: verificá siempre la etiqueta del producto.`, 14, 203) }

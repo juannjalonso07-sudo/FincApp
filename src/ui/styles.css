@@ -533,3 +533,10 @@ li.editando{background:var(--info-soft);border-radius:var(--r-sm)}
 .labores li.labor .pill2{white-space:nowrap;flex:none}
 .labores li.labor.editando{box-shadow:inset 3px 0 0 var(--accent);padding-left:var(--s3)}
 .labores .acciones{display:flex;flex-wrap:wrap;gap:var(--s3);align-items:center}
+
+/* Stock de insumos: lote en el ítem de la cura y lista del galpón */
+.lote-item { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-top: .25rem }
+.lote-item select { min-height: 42px; max-width: 100% }
+.stock-item { padding: .7rem 0; border-bottom: 1px solid var(--line) }
+.stock-item:last-child { border-bottom: 0 }
+.stock-item ul { margin: .35rem 0 .35rem 52px }

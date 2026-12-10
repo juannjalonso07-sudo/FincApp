@@ -1,7 +1,9 @@
 import { useRef, useState } from 'react'
 import { useData } from '../DataProvider'
 import { useConfirm } from '../../ui/Dialog'
-import { useCuadros, useFertilizaciones, useFertilizantes, useFincas, type Nav } from '../hooks'
+import { useCuadros, useFertilizaciones, useFertilizantes, useFincas, useStock, type Nav } from '../hooks'
+import { AvisoSaldo, LoteItem } from '../stock-ui'
+import { clave, conLotes, consumoFert, loteSugerido, saldoTras } from '../../domain/stock'
 import type { Row } from '../../domain/carencia'
 import { fmtDate, todayISO, isISO } from '../../domain/dates'
 import { numero } from '../../domain/aplicacion'
@@ -11,12 +13,12 @@ import { uuidv7 } from '../../lib/ids'
 import { CuadroPicker, Empty, Field, Steps, nombresCuadros } from '../ui'
 import { ElegirFoto, ProductoFoto } from '../productos'
 
-interface ItemEnEdicion { p: string; dosis: string; g?: ItemFert['g'] }
+interface ItemEnEdicion { p: string; dosis: string; g?: ItemFert['g']; lote?: ItemFert['lote'] }
 
 /** Fertilización: qué fertilizante, cuánto por ha, cómo (fertirriego, al suelo, foliar), dónde y quién. Calcula las unidades de N, P₂O₅ y K₂O. */
 export function Fertilizacion({ go, preset }: Nav) {
   const ask = useConfirm()
-  const { store } = useData(), fincas = useFincas(), cuadros = useCuadros(), ferts = useFertilizaciones(), { rows: prods, map } = useFertilizantes()
+  const { store } = useData(), fincas = useFincas(), cuadros = useCuadros(), ferts = useFertilizaciones(), { rows: prods, map } = useFertilizantes(), { st } = useStock()
   const [cq, setCq] = useState<Record<string, string[]>>({})
   const [step, setStep] = useState(0), [cu, setCu] = useState<string[]>(preset?.fincaId ? [preset.fincaId] : []), [fecha, setFecha] = useState(todayISO())
   const saving = useRef(false), formRef = useRef<HTMLElement>(null)
@@ -31,6 +33,14 @@ export function Fertilizacion({ go, preset }: Nav) {
     if (cu.includes(id)) { setCu(cu.filter((x) => x !== id)); const { [id]: _, ...rest } = cq; setCq(rest) } else setCu([...cu, id])
   }
   const itemsGuardables = () => itemsDeFert(items, map)
+  /** El lote sale solo del galpón (el que vence primero con saldo). Los ítems de una fertilización ya guardada conservan el suyo, o ninguno. */
+  const conLote = (it: ItemEnEdicion): ItemEnEdicion => { const l = loteSugerido(st.get(clave('fertilizante', it.p)), fecha); return l ? { ...it, lote: l } : it }
+  const itemsFinales = () => conLotes(itemsGuardables(), 'fertilizante', st, fecha, (_, i) => !items[i].g)
+  function saldoFert() {
+    const nueva: Fert = { fecha, cu, items: itemsGuardables(), met: (ap.met || 'suelo') as MetodoFert, nota: '', ...(Object.keys(cuadrosAGuardar).length ? { cuadros: cuadrosAGuardar } : {}) }
+    const vieja = editId ? ferts.find((x) => x.id === editId)?.f : undefined
+    return saldoTras(st, 'fertilizante', nueva.items, consumoFert(nueva, fincas, cuadros), vieja?.items, vieja && consumoFert(vieja, fincas, cuadros))
+  }
 
   function siguiente() {
     setErr(null)
@@ -49,7 +59,7 @@ export function Fertilizacion({ go, preset }: Nav) {
     if (saving.current) return; saving.current = true
     try {
       const parcial = Object.keys(cuadrosAGuardar).length > 0
-      await store.patch('fertilizacion', editId ?? uuidv7(), { fecha, cu, items: itemsGuardables(), nota: nota.trim(), ...(parcial || editId ? { cuadros: cuadrosAGuardar } : {}), ...camposFert(ap, !!editId) })
+      await store.patch('fertilizacion', editId ?? uuidv7(), { fecha, cu, items: itemsFinales(), nota: nota.trim(), ...(parcial || editId ? { cuadros: cuadrosAGuardar } : {}), ...camposFert(ap, !!editId) })
       const verbo = editId ? 'corregida' : 'guardada', nq = Object.values(cuadrosAGuardar).reduce((s, l) => s + l.length, 0)
       setOk(parcial && cu.length === 1 ? `Fertilización ${verbo} en ${nq} ${nq === 1 ? 'cuadro' : 'cuadros'} de ${nombre(cu[0])}.` : `Fertilización ${verbo} en ${cu.length} ${cu.length === 1 ? 'finca' : 'fincas'}${parcial ? ' (en algunas, solo los cuadros elegidos)' : ''}.`)
       limpiar()
@@ -59,7 +69,7 @@ export function Fertilizacion({ go, preset }: Nav) {
   function editar(x: Row<Fert>) {
     setEditId(x.id); setCu([...x.f.cu]); setCq(Object.fromEntries(Object.entries(x.f.cuadros ?? {}).filter(([id, l]) => x.f.cu.includes(id) && l.length)))
     setFecha(x.f.fecha); setNota(x.f.nota ?? ''); setAp(formDeFert(x.f)); setApListo(true); setNuevo(false); setErr(null); setOk(null); setStep(0)
-    setItems(x.f.items.map((i) => ({ p: i.p, dosis: String(i.dosis).replace('.', ','), ...(i.g ? { g: i.g } : {}) })))
+    setItems(x.f.items.map((i) => ({ p: i.p, dosis: String(i.dosis).replace('.', ','), ...(i.g ? { g: i.g } : {}), ...(i.lote ? { lote: i.lote } : {}) })))
     formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
   const donde = (x: Fert) => x.cu.map((id) => { const sel = cuadrosDeFert(x, id); return sel ? `${nombre(id)} (${nombresCuadros(sel, cuadros, cols(id))})` : nombre(id) }).join(', ')
@@ -81,9 +91,10 @@ export function Fertilizacion({ go, preset }: Nav) {
         {items.map((it, i) => { const p = map[it.p], u = unidadesItem({ p: it.p, dosis: numero(it.dosis) ?? 0, ...(it.g ? { g: it.g } : {}) }, p)
           return <div key={i} className="item cura-item"><ProductoFoto p={p} def="bolsa" /><div className="cura-item-cuerpo"><div className="between"><strong>{nombreItem(it)}</strong><button className="link bad" onClick={() => setItems(items.filter((_, j) => j !== i))}>Quitar</button></div>
             <div className="cura-item-campos"><label>Cuánto pusiste por ha <span className="prow"><input aria-label={`Dosis de ${nombreItem(it)}`} inputMode="decimal" value={it.dosis} onChange={(e) => setItems(items.map((x, j) => (j === i ? { ...x, dosis: e.target.value } : x)))} /><span className="muted">{unidad(it)}</span></span></label></div>
-            <span className="muted small">{u ? `Aporta ${unidadesTexto(u)}` : 'Para calcular las unidades de este líquido falta su densidad (kg/L).'}</span></div></div> })}
+            <span className="muted small">{u ? `Aporta ${unidadesTexto(u)}` : 'Para calcular las unidades de este líquido falta su densidad (kg/L).'}</span>
+            <LoteItem s={st.get(clave('fertilizante', it.p))} lote={it.lote} fecha={fecha} onChange={(lote) => setItems(items.map((x, j) => (j === i ? { ...x, lote } : x)))} /></div></div> })}
         <h3>{items.length ? 'Agregar otro fertilizante' : 'Elegí lo que pusiste'}</h3>
-        <div className="prod-grid">{prods.map((p) => <button key={p.id} className="prod-tile" onClick={() => setItems([...items, { p: p.id, dosis: String(p.f.d).replace('.', ',') }])}><ProductoFoto p={p.f} px={56} def="bolsa" /><span><strong>{p.f.n}</strong><span className="muted small">{[grado(p.f), p.f.t].filter(Boolean).join(' · ')}</span></span></button>)}
+        <div className="prod-grid">{prods.map((p) => <button key={p.id} className="prod-tile" onClick={() => setItems([...items, conLote({ p: p.id, dosis: String(p.f.d).replace('.', ',') })])}><ProductoFoto p={p.f} px={56} def="bolsa" /><span><strong>{p.f.n}</strong><span className="muted small">{[grado(p.f), p.f.t].filter(Boolean).join(' · ')}</span></span></button>)}
           {!nuevo && <button className="prod-tile nuevo" onClick={() => setNuevo(true)}><span className="prod-mas" aria-hidden="true">+</span><span><strong>Otro fertilizante</strong><span className="muted small">¿No está en la lista? Cargalo con foto.</span></span></button>}</div>
         {nuevo && <div className="detail"><h3>Fertilizante nuevo</h3><FertilizanteForm boton="Guardar y agregar" onCancel={() => setNuevo(false)} onSaved={(id, p) => { setItems((xs) => [...xs, { p: id, dosis: String(p.d).replace('.', ',') }]); setNuevo(false) }} /></div>}
         <p className="muted small">La dosis viene cargada con la habitual del fertilizante. Cambiala si usaste otra.</p></>}
@@ -96,9 +107,10 @@ export function Fertilizacion({ go, preset }: Nav) {
           <Field label="Quién la indicó (nombre y matrícula)"><input value={ap.resp} onChange={(e) => setA('resp', e.target.value)} maxLength={100} placeholder="Ej.: Ing. Agr. Ana Pérez, MP 1234" /></Field></div>
         <datalist id="equipos-fert">{EQUIPOS.map((m) => <option key={m} value={m} />)}</datalist></>}
       {step === 3 && <><h2>Revisá antes de guardar</h2><p>{ap.met ? METODOS[ap.met] : 'Fertilización'} del <strong>{fmtDate(fecha)}</strong> en {cu.map((id) => { const sel = cq[id]?.length ? cq[id] : null; return sel ? `${nombre(id)} (${nombresCuadros(sel, cuadros, cols(id))})` : nombre(id) }).join(', ')}:</p>
-        <ul className="plain">{items.map((i, k) => <li key={k} className="prow"><ProductoFoto p={map[i.p]} px={32} def="bolsa" /><span><strong>{nombreItem(i)}</strong> · {i.dosis} {unidad(i)}</span></li>)}</ul>
+        <ul className="plain">{items.map((i, k) => <li key={k} className="prow"><ProductoFoto p={map[i.p]} px={32} def="bolsa" /><span><strong>{nombreItem(i)}</strong> · {i.dosis} {unidad(i)}{i.lote && <span className="muted"> · lote {i.lote.l}</span>}</span></li>)}</ul>
         <p><strong>Unidades por hectárea:</strong> {unidadesTexto(tot)}{tot.incompleto && <span className="muted"> (sin contar los líquidos sin densidad)</span>}</p>
         {comoTexto && <p>{comoTexto}</p>}
+        <AvisoSaldo saldos={saldoFert()} nombre={(p) => map[p]?.n ?? 'el fertilizante'} />
         {!ap.apl.trim() && <p className="note warn">Para el cuaderno de campo conviene anotar quién aplicó. Podés guardar igual.</p>}
         <Field label="Nota (opcional)"><input value={nota} onChange={(e) => setNota(e.target.value)} maxLength={200} /></Field></>}
       {err && <p className="err" role="alert">{err}</p>}{ok && <p className="ok" role="status">{ok} <button className="link" onClick={() => go('inicio')}>Ver Inicio</button></p>}
