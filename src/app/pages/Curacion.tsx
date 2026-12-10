@@ -9,6 +9,9 @@ import type { Curacion as Cura } from '../../domain/types'
 import { uuidv7 } from '../../lib/ids'
 import { CuadroPicker, Empty, Field, Steps, nombresCuadros } from '../ui'
 import { ProductoFoto, ProductoForm } from '../productos'
+import { ubicacionFinca } from '../../domain/finca'
+import { climaParaCura, lugarClima } from '../climaCura'
+import { HistorialRegistro } from '../historial'
 import { CIELOS, DIRECCIONES, FORM_VACIO, MAQUINAS, camposAplicacion, camposAplicacionCorreccion, formDeCura, climaTexto, faltanDatos, sugerenciaDeUltima, validarAplicacion, type FormAplicacion } from '../../domain/aplicacion'
 
 export function Curacion({ go, preset }: Nav) {
@@ -19,7 +22,12 @@ export function Curacion({ go, preset }: Nav) {
   const saving = useRef(false), formRef = useRef<HTMLElement>(null)
   const [editId, setEditId] = useState<string | null>(null)   // la cura que se está corrigiendo; null = cura nueva
   const [ap, setAp] = useState<FormAplicacion>(FORM_VACIO), [apListo, setApListo] = useState(false)   // datos del cuaderno de campo; al llegar al paso se proponen los de la última cura
-  const setA = (k: keyof FormAplicacion, v: string) => setAp((a) => ({ ...a, [k]: v }))
+  const CLIMA: (keyof FormAplicacion)[] = ['viento', 'dir', 'temp', 'hum', 'cielo']
+  const setA = (k: keyof FormAplicacion, v: string) => { setAp((a) => ({ ...a, [k]: v })); if (CLIMA.includes(k)) setMet((m) => (m?.estado === 'ok' ? { ...m, tocado: true } : m)) }
+  /** El clima que se trajo solo de MET Norway: para qué hora, o por qué no se pudo. `tocado`: el usuario lo cambió a mano (ya no se pisa). */
+  const [met, setMet] = useState<{ estado: 'buscando' | 'ok' | 'sin-dato' | 'sin-lugar' | 'otro-dia'; hora?: string; tocado?: boolean } | null>(null)
+  const [abierto, setAbierto] = useState(true)   // en "¿Cómo?": false = se muestra el resumen y se pasa de un toque
+  const [verHist, setVerHist] = useState<string | null>(null)
   const [items, setItems] = useState<ItemEnEdicion[]>([]), [nuevo, setNuevo] = useState(false), [nota, setNota] = useState(''), [err, setErr] = useState<string | null>(null), [ok, setOk] = useState<string | null>(null)
   const dest = (id: string) => fincas.find((f) => f.id === id)?.f.dest ?? 'mercado_interno'
   const cols = (id: string) => fincas.find((f) => f.id === id)?.f.cols ?? 1
@@ -44,7 +52,7 @@ export function Curacion({ go, preset }: Nav) {
       if (fecha > todayISO()) return setErr('La fecha no puede ser futura. Para algo a futuro usá “Tareas”.')
       if (!items.length) return setErr('Agregá al menos un producto.')
       if (items.some((i) => !(Number(i.dosis.replace(',', '.')) > 0))) return setErr('Revisá las dosis: deben ser números mayores que 0.')
-      if (!apListo) { setAp(sugerenciaDeUltima(curas)); setApListo(true) }
+      if (!apListo) { const s = sugerenciaDeUltima(curas); setAp(s); setApListo(true); setAbierto(!completo(s)); void traerClima(s, false) }
     }
     if (step === 2) { const e = validarAplicacion(ap); if (e) return setErr(e) }
     setStep(step + 1)
@@ -61,15 +69,39 @@ export function Curacion({ go, preset }: Nav) {
     limpiar()
     } finally { saving.current = false }
   }
-  function limpiar() { setStep(0); setCu([]); setCq({}); setItems([]); setNota(''); setNuevo(false); setAp(FORM_VACIO); setApListo(false); setFecha(todayISO()); setEditId(null); setErr(null) }
+  function limpiar() { setMet(null); setAbierto(true); setStep(0); setCu([]); setCq({}); setItems([]); setNota(''); setNuevo(false); setAp(FORM_VACIO); setApListo(false); setFecha(todayISO()); setEditId(null); setErr(null) }
   /** Carga una cura ya guardada en el asistente para corregirla. */
   function editar(c: Row<Cura>) {
     setEditId(c.id); setCu([...c.f.cu]); setCq(Object.fromEntries(Object.entries(c.f.cuadros ?? {}).filter(([id, l]) => c.f.cu.includes(id) && l.length)))
-    setFecha(c.f.fecha); setNota(c.f.nota ?? ''); setAp(formDeCura(c.f)); setApListo(true); setNuevo(false); setErr(null); setOk(null); setStep(0)
+    setFecha(c.f.fecha); setNota(c.f.nota ?? ''); setAp(formDeCura(c.f)); setApListo(true); setAbierto(!completo(formDeCura(c.f))); setMet(null); setVerHist(null); setNuevo(false); setErr(null); setOk(null); setStep(0)
     setItems(c.f.items.map((i) => ({ p: i.p, dosis: String(i.dosis), plaga: i.plaga ?? '', ...(i.car ? { car: i.car } : {}) })))
     formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
+  /**
+   * Completa el clima con el de MET Norway para la hora de la aplicación (o ahora, si no cargó la hora).
+   * Solo llena lo que está vacío, salvo `pisar` (botón "Traer clima" o cambio de hora con el clima que ya vino de MET).
+   * MET es pronóstico: sirve para curas de hoy, cargadas al rato. Para otra fecha se carga a mano.
+   */
+  async function traerClima(base: FormAplicacion, pisar: boolean, hora = base.hora) {
+    if (fecha !== todayISO()) return setMet({ estado: 'otro-dia' })
+    const l = lugarClima(cu.map((id) => fincas.find((f) => f.id === id)).map((f) => (f ? ubicacionFinca(f.f) : null)).find(Boolean) ?? null)
+    if (!l) return setMet({ estado: 'sin-lugar' })
+    const ms = hora ? new Date(`${fecha}T${hora}:00`).getTime() : Date.now()
+    setMet({ estado: 'buscando' })
+    const p = await climaParaCura(l, ms)
+    if (!p) return setMet({ estado: 'sin-dato' })
+    const d = new Date(p.t), hh = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+    const s = (n?: number) => (n === undefined ? '' : String(n).replace('.', ','))
+    const nuevo: Partial<FormAplicacion> = { viento: s(p.viento), dir: p.dir ?? '', temp: s(p.temp), hum: s(p.hum), cielo: p.cielo ?? '' }
+    setAp((a) => { const sinClima = CLIMA.every((k) => !a[k]); if (!pisar && !sinClima) return a; return { ...a, ...nuevo } })
+    setMet({ estado: 'ok', hora: hh })
+  }
+  function cambiarHora(v: string) {
+    setA('hora', v)
+    if (/^\d{2}:\d{2}$/.test(v) && met?.estado !== 'buscando' && !met?.tocado && fecha === todayISO()) void traerClima(ap, met?.estado === 'ok', v)
+  }
   const dondeCura = (c: Cura) => c.cu.map((id) => { const n = fincas.find((f) => f.id === id)?.f.n ?? '—', sel = cuadrosDeCura(c, id); return sel ? `${n} (${nombresCuadros(sel, cuadros, cols(id))})` : n }).join(', ')
+  const nombres = { producto: (id: string) => map[id]?.n, finca: (id: string) => fincas.find((f) => f.id === id)?.f.n, cuadros: (ids: string[], f?: string) => nombresCuadros(ids, cuadros, f ? cols(f) : 1) }
   const hist = [...curas].sort((a, b) => (a.f.fecha < b.f.fecha ? 1 : -1)).slice(0, 15)
 
   const editando = editId ? curas.find((c) => c.id === editId) : undefined
@@ -91,13 +123,15 @@ export function Curacion({ go, preset }: Nav) {
           {!nuevo && <button className="prod-tile nuevo" onClick={() => setNuevo(true)}><span className="prod-mas" aria-hidden="true">+</span><span><strong>Otro producto</strong><span className="muted small">¿No está en la lista? Cargalo con foto.</span></span></button>}</div>
         {nuevo && <div className="detail"><h3>Producto nuevo</h3><ProductoForm boton="Guardar y agregar a la cura" onCancel={() => setNuevo(false)} onSaved={(id, p) => { setItems((xs) => [...xs, { p: id, dosis: String(p.d), plaga: p.plaga ?? '' }]); setNuevo(false) }} /></div>}
         <p className="muted small">La dosis viene cargada con la habitual del producto. Cambiala si usaste otra.</p></>}
-      {step === 2 && <><p className="muted small">Lo piden el cuaderno de campo de SENASA (Buenas Prácticas Agrícolas) y GlobalG.A.P. Te proponemos lo de la última cura: cambialo si hizo falta.</p>
+      {step === 2 && <><p className="muted small">Lo piden el cuaderno de campo de SENASA (Buenas Prácticas Agrícolas) y GlobalG.A.P. Te proponemos lo de la última cura y el clima de MET Norway: cambialo si hizo falta.</p>
+        <Field label="Hora de inicio"><input type="time" value={ap.hora} onChange={(e) => cambiarHora(e.target.value)} /></Field>
+        {!abierto ? <div className="como-resumen"><ResumenAplicacion ap={ap} /><NotaMet met={met} onTraer={() => void traerClima(ap, true)} /><div><button className="btn small ghost" onClick={() => setAbierto(true)}>Cambiar estos datos</button></div></div> : <>
         <div className="two"><Field label="Quién aplicó (nombre y apellido)"><input value={ap.apl} onChange={(e) => setA('apl', e.target.value)} maxLength={80} autoComplete="name" /></Field>
-          <Field label="Hora de inicio"><input type="time" value={ap.hora} onChange={(e) => setA('hora', e.target.value)} /></Field></div>
-        <div className="two"><Field label="Máquina o equipo"><input value={ap.maq} onChange={(e) => setA('maq', e.target.value)} maxLength={80} list="maquinas-cura" placeholder="Ej.: turbina Hatsuta 2000 L" /></Field>
-          <Field label="Caldo por hectárea (litros)"><input inputMode="decimal" value={ap.caldo} onChange={(e) => setA('caldo', e.target.value)} placeholder="Ej.: 1500" /></Field></div>
+          <Field label="Máquina o equipo"><input value={ap.maq} onChange={(e) => setA('maq', e.target.value)} maxLength={80} list="maquinas-cura" placeholder="Ej.: turbina Hatsuta 2000 L" /></Field></div>
+        <div className="two"><Field label="Caldo por hectárea (litros)"><input inputMode="decimal" value={ap.caldo} onChange={(e) => setA('caldo', e.target.value)} placeholder="Ej.: 1500" /></Field></div>
         <datalist id="maquinas-cura">{MAQUINAS.map((m) => <option key={m} value={m} />)}</datalist>
         <h3>Clima al aplicar</h3>
+        <NotaMet met={met} onTraer={() => void traerClima(ap, true)} />
         <div className="two"><Field label="Viento (km/h)"><input inputMode="decimal" value={ap.viento} onChange={(e) => setA('viento', e.target.value)} /></Field>
           <Field label="Viene del"><select value={ap.dir} onChange={(e) => setA('dir', e.target.value)}><option value="">—</option>{DIRECCIONES.map((d) => <option key={d}>{d}</option>)}</select></Field>
           <Field label="Temperatura (°C)"><input inputMode="decimal" value={ap.temp} onChange={(e) => setA('temp', e.target.value)} /></Field>
@@ -105,15 +139,29 @@ export function Curacion({ go, preset }: Nav) {
           <Field label="Cielo"><select value={ap.cielo} onChange={(e) => setA('cielo', e.target.value)}><option value="">—</option>{CIELOS.map((c) => <option key={c}>{c}</option>)}</select></Field></div>
         <h3>Responsable técnico</h3>
         <div className="two"><Field label="Quién indicó la cura (nombre y matrícula)"><input value={ap.resp} onChange={(e) => setA('resp', e.target.value)} maxLength={100} placeholder="Ej.: Ing. Agr. Ana Pérez, MP 1234" /></Field>
-          <Field label="N° de receta agronómica (si tu provincia la pide)"><input value={ap.receta} onChange={(e) => setA('receta', e.target.value)} maxLength={40} /></Field></div></>}
+          <Field label="N° de receta agronómica (si tu provincia la pide)"><input value={ap.receta} onChange={(e) => setA('receta', e.target.value)} maxLength={40} /></Field></div></>}</>}
       {step === 3 && <><h2>Revisá antes de guardar</h2><p>Aplicación del <strong>{fmtDate(fecha)}</strong>:</p><ul className="plain">{items.map((i, k) => <li key={k} className="prow"><ProductoFoto p={map[i.p]} px={32} /><span><strong>{map[i.p]?.n ?? i.car?.n}</strong> · {i.dosis} {map[i.p]?.u}{i.plaga.trim() && <> · para {i.plaga.trim()}</>}</span></li>)}</ul>
         <ul className="plain">{resumen.map((r) => <li key={r.id}><strong>{r.nombre}</strong> ({r.donde}): libre para cosechar el <strong>{fmtDate(r.libre)}</strong> ({r.libre > todayISO() ? `faltan ${Math.round((Date.parse(r.libre) - Date.parse(todayISO())) / 864e5)} días` : 'ya libre'})</li>)}</ul>
         <ResumenAplicacion ap={ap} />
         <Field label="Nota (opcional)"><input value={nota} onChange={(e) => setNota(e.target.value)} maxLength={200} /></Field></>}
       {err && <p className="err" role="alert">{err}</p>}{ok && <p className="ok" role="status">{ok} <button className="link" onClick={() => go('inicio')}>Ver Inicio</button></p>}
       <div className="quick">{step > 0 && <button className="btn" onClick={() => setStep(step - 1)}>Anterior</button>}{step < 3 ? <button className="btn primary" onClick={siguiente}>Siguiente</button> : <button className="btn primary" onClick={() => void guardar()}>{editId ? 'Guardar corrección' : 'Guardar cura'}</button>}</div></section>}
-    <section className="card"><h2>Últimas curas</h2>{hist.length ? <ul className="plain">{hist.map((c) => <li key={c.id} className={`between ${c.id === editId ? 'editando' : ''}`}><span><strong>{fmtDate(c.f.fecha)}</strong> · {dondeCura(c.f)} · {c.f.items.map((i) => `${i.car?.n ?? map[i.p]?.n ?? '—'}${i.plaga ? ` (${i.plaga})` : ''}`).join(', ')}{c.f.apl && <span className="muted"> · aplicó {c.f.apl}</span>}</span><span className="acciones"><button className="link" aria-label={`Editar la cura del ${fmtDate(c.f.fecha)}`} onClick={() => editar(c)}>Editar</button><button className="link bad" onClick={async () => { if (await ask({ title: '¿Anular esta cura?', body: 'Cambian los días de carencia de las fincas y cuadros donde se aplicó.', ok: 'Anular', danger: true })) { if (c.id === editId) limpiar(); void store.remove('curacion', c.id) } }}>Anular</button></span></li>)}</ul> : <Empty>Todavía no registraste curas.</Empty>}</section>
+    <section className="card"><h2>Últimas curas</h2>{hist.length ? <ul className="plain">{hist.map((c) => <li key={c.id} className={`between con-hist ${c.id === editId ? 'editando' : ''}`}><span><strong>{fmtDate(c.f.fecha)}</strong> · {dondeCura(c.f)} · {c.f.items.map((i) => `${i.car?.n ?? map[i.p]?.n ?? '—'}${i.plaga ? ` (${i.plaga})` : ''}`).join(', ')}{c.f.apl && <span className="muted"> · aplicó {c.f.apl}</span>}</span><span className="acciones"><button className="link" aria-label={`Editar la cura del ${fmtDate(c.f.fecha)}`} onClick={() => editar(c)}>Editar</button><button className="link" aria-expanded={verHist === c.id} onClick={() => setVerHist(verHist === c.id ? null : c.id)}>Cambios</button><button className="link bad" onClick={async () => { if (await ask({ title: '¿Anular esta cura?', body: 'Cambian los días de carencia de las fincas y cuadros donde se aplicó.', ok: 'Anular', danger: true })) { if (c.id === editId) limpiar(); void store.remove('curacion', c.id) } }}>Anular</button></span>{verHist === c.id && <HistorialRegistro id={c.id} nombres={nombres} />}</li>)}</ul> : <Empty>Todavía no registraste curas.</Empty>}</section>
     <Productos /></div>
+}
+
+/** Están los datos que se repiten de una cura a otra: se puede pasar el paso "¿Cómo?" de un toque. */
+const completo = (a: FormAplicacion) => !!(a.apl.trim() && a.maq.trim() && a.caldo.trim())
+
+/** De dónde salió el clima (MET Norway pide citarlo) o por qué no se trajo solo. */
+function NotaMet({ met, onTraer }: { met: { estado: string; hora?: string; tocado?: boolean } | null; onTraer(): void }) {
+  if (!met) return null
+  const traer = <button className="link" onClick={onTraer}>Traer clima de MET</button>
+  if (met.estado === 'buscando') return <p className="muted small" role="status">Buscando el clima…</p>
+  if (met.estado === 'ok') return <p className="muted small fuente-met">{met.tocado ? 'Cambiaste el clima a mano.' : `Clima de las ${met.hora}, del pronóstico de MET Norway (Datos de MET Norway). Si no coincide con lo que viste, cambialo.`}{met.tocado && traer}</p>
+  if (met.estado === 'sin-dato') return <p className="note warn fuente-met">No hay dato de clima para esa hora (sin señal, o fue hace más de un rato). Cargalo a mano. {traer}</p>
+  if (met.estado === 'sin-lugar') return <p className="muted small">Para que el clima se cargue solo, marcá la finca en el Mapa o elegí el lugar en Clima.</p>
+  return <p className="muted small">El clima se trae solo para las curas de hoy. Para otra fecha, cargalo a mano.</p>
 }
 
 /** En la confirmación: cómo se aplicó, y qué le falta para el cuaderno de campo (se avisa, no se exige). */
