@@ -45,6 +45,8 @@ describe('historial de cambios, legible', () => {
       'Fecha: 1 dic 2026 → 2 dic 2026', 'Caldo (L/ha): 1500 → (vacío)', 'Clima: Viento 8 km/h del SO → (vacío)',
       'Dosis de Captan: 1 → 1,5', 'Plaga de Captan: (vacío) → Sarna', 'Agregó Cobre (2)', 'Quitó Abamectina (0,5)',
     ])
+    const lote: FilaHistorial = { ...f, cambios: { items: { antes: [{ p: 'a', dosis: 1, lote: { l: 'L1', vto: '2027-03-01' } }], despues: [{ p: 'a', dosis: 1, lote: { l: 'L2', vto: '2027-05-01' } }] } } }
+    expect(lineasCambios(lote, N)).toEqual(['Lote de Captan: L1, vence 1 mar 2027 → L2, vence 1 may 2027'])
     expect(titulo({ ...f, accion: 'anulacion', user_id: null }, N)).toBe('El sistema anuló')
   })
 })

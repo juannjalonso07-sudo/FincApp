@@ -49,6 +49,9 @@ function cambiosItems(antes: ItemCura[], despues: ItemCura[], N: Nombres): strin
     if (!v) { out.push(`Agregó ${nombre(i)} (${num(i.dosis)})`); continue }
     if (v.dosis !== i.dosis) out.push(`Dosis de ${nombre(i)}: ${num(v.dosis)} → ${num(i.dosis)}`)
     if ((v.plaga ?? '') !== (i.plaga ?? '')) out.push(`Plaga de ${nombre(i)}: ${v.plaga || '(vacío)'} → ${i.plaga || '(vacío)'}`)
+    // Lote del envase (lo suma el stock de insumos): se compara tal cual, venga con la forma que venga.
+    const lote = (x: ItemCura) => { const l = (x as ItemCura & { lote?: { l?: string; vto?: string } }).lote; return l ? [l.l, l.vto && `vence ${fmtDate(l.vto)}`].filter(Boolean).join(', ') || '(sin dato)' : '(vacío)' }
+    if (JSON.stringify((v as { lote?: unknown }).lote ?? null) !== JSON.stringify((i as { lote?: unknown }).lote ?? null)) out.push(`Lote de ${nombre(i)}: ${lote(v)} → ${lote(i)}`)
   }
   for (const [p, v] of a) if (!d.has(p)) out.push(`Quitó ${nombre(v)} (${num(v.dosis)})`)
   return out
