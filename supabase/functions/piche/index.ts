@@ -27,9 +27,10 @@ Deno.serve(async (req) => {
 
   try {
     const texto = await preguntar(mensajes, async (tipo) => {
-      const { data, error } = await asUser.from('records').select('id, fields, deleted').eq('org_id', org_id).eq('entity', tipo).eq('deleted', false).order('seq', { ascending: false }).limit(200)
+      // leer_registros: mismos registros que ve el usuario, sin la plata si es Encargado (no puede leer `records` directo).
+      const { data, error } = await asUser.rpc('leer_registros', { p_org: org_id, p_entity: tipo, p_limit: 200 })
       if (error) throw error
-      return resumirRegistros(data ?? [])
+      return resumirRegistros(((data ?? []) as { id: string; fields: Record<string, unknown> }[]).map((r) => ({ ...r, deleted: false })))
     })
     return json({ respuesta: texto, usadas: uso.usadas, tope: uso.limite })
   } catch (e) {

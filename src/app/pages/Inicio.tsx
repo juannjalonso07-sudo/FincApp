@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useAuth } from '../AuthProvider'
-import { useCosechas, useCuadros, useCuras, useEntregas, useFincas, useProductos, useRiegos, useTareas, useTurnos, useMonitoreos, useTrampas, topEsp, type Nav } from '../hooks'
+import { useCosechas, useCuadros, useCuras, useEntregas, useFincas, useProductos, useRiegos, useTareas, useTurnos, useMonitoreos, useTrampas, useVerPlata, topEsp, type Nav } from '../hooks'
 import { avisosDeHoy, estadoFincas, resumenTemporada, ultimosMovimientos, type Aviso, type DatosInicio } from '../../domain/inicio'
 import { fmtDate, todayISO } from '../../domain/dates'
 import { Icon } from '../../ui/icons'
@@ -23,7 +23,7 @@ const hace = (fecha: string, hoy: string) => (fecha === hoy ? 'Hoy' : fmtDate(fe
 export function Inicio({ go }: Nav) {
   const { org, user } = useAuth()
   const fincas = useFincas(), cuadros = useCuadros(), curas = useCuras(), cosechas = useCosechas(), riegos = useRiegos(), tareas = useTareas(), turnos = useTurnos(), entregas = useEntregas(), { map } = useProductos(), { rows: trampas } = useTrampas(), monitoreos = useMonitoreos()
-  const ej = useEjemplo()
+  const ej = useEjemplo(), plata = useVerPlata()
   const [sel, setSel] = useState<string | null>(null), [clima, setClima] = useState<Alerta[]>([])
   const hoy = todayISO(), ahora = new Date()
   const d: DatosInicio = useMemo(() => ({ hoy, fincas, cuadros, curas, prods: map, cosechas, riegos, tareas, turnos, entregas, trampas, monitoreos }), [hoy, fincas, cuadros, curas, map, cosechas, riegos, tareas, turnos, entregas, trampas, monitoreos])
@@ -76,7 +76,7 @@ export function Inicio({ go }: Nav) {
             <div><b>{temp.bines.toLocaleString('es-AR')}</b><span>bines</span></div>
             <div><b>{temp.curas}</b><span>{temp.curas === 1 ? 'cura aplicada' : 'curas aplicadas'}</span></div>
             <div><b>{temp.m3.toLocaleString('es-AR')}</b><span>m³ de riego</span></div>
-            <div className={`wide ${cobrar.length ? 'warn' : ''}`}><b>{cobrar.map(([m, v]) => money(v, m)).join(' + ') || '—'}</b><span>a cobrar de entregas</span></div>
+            {plata && <div className={`wide ${cobrar.length ? 'warn' : ''}`}><b>{cobrar.map(([m, v]) => money(v, m)).join(' + ') || '—'}</b><span>a cobrar de entregas</span></div>}
           </div>
           <button className="btn small ghost" onClick={() => go('reportes')}>Ver reportes</button>
         </section>

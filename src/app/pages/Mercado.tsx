@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useAuth } from '../AuthProvider'
 import { useData } from '../DataProvider'
-import { usePrecios } from '../hooks'
+import { usePrecios, useVerPlata } from '../hooks'
 import { agrupar, tendencia, validarPrecio, type Tendencia } from '../../domain/mercado'
 import { ESP } from '../../domain/catalog'
 import { DEST, type Dest } from '../../domain/types'
@@ -15,7 +15,7 @@ const lbl = (t: Tendencia) => t.dir === 'sube' ? `▲ Sube ${t.pct!.toFixed(1).r
 const money = (n: number, m: string) => `${m === 'USD' ? 'US$' : '$'} ${n.toLocaleString('es-AR')}`
 
 export function Mercado() {
-  const org = useAuth().org!, { store } = useData(), precios = usePrecios()
+  const org = useAuth().org!, { store } = useData(), precios = usePrecios(), plata = useVerPlata()   // "Tus precios" es lo que se cobra: solo el Dueño
   const [f, setF] = useState({ esp: 'durazno', zona: '', dest: 'mercado_interno' as Dest, moneda: 'ARS' as 'ARS' | 'USD', p: '', fecha: todayISO() }), [err, setErr] = useState<string | null>(null)
   const series = agrupar(precios).map((s) => ({ s, t: tendencia(s) }))
   const sube = series.filter((x) => x.t.dir === 'sube').length, baja = series.filter((x) => x.t.dir === 'baja').length, eq = series.filter((x) => x.t.dir === 'estable').length
@@ -23,8 +23,8 @@ export function Mercado() {
     const m = validarPrecio(f); if (m) return setErr(m); setErr(null)
     await store.patch('precio', uuidv7(), { esp: f.esp, zona: f.zona.trim(), dest: f.dest, moneda: f.moneda, p: Number(f.p.replace(',', '.')), fecha: f.fecha, temp: temporada(f.fecha) }); setF({ ...f, p: '' })
   }
-  return <div className="page"><h1>Mercado</h1><p className="muted">Cargá los precios que te pagan y mirá si cada fruta sube o baja.</p>
-    <section className="card"><h2>Tus precios</h2>
+  return <div className="page"><h1>Mercado</h1><p className="muted">{plata ? 'Cargá los precios que te pagan y mirá si cada fruta sube o baja.' : 'Precios de referencia de la región.'}</p>
+    {plata && <><section className="card"><h2>Tus precios</h2>
       {series.length > 0 && <div className="trendbar"><span className="tb up">▲ <b>{sube}</b> suben</span><span className="tb dn">▼ <b>{baja}</b> bajan</span><span className="tb eq">● <b>{eq}</b> estables</span></div>}
       {series.length ? <div className="prcs">{series.map(({ s, t }) => <article key={s[0].id} className={`prc ${t.dir === 'sube' ? 'up' : t.dir === 'baja' ? 'dn' : ''}`}><div className="between"><strong><Fruit esp={s[0].f.esp} px={22} />{ESP[s[0].f.esp]?.n}</strong><span className={`tr ${t.dir}`}>{lbl(t)}</span></div>
         <div className="big">{money(s[0].f.p, s[0].f.moneda)}<small className="muted"> /kg</small></div><small className="muted">{s[0].f.zona} · {DEST[s[0].f.dest]} · {fmtDate(s[0].f.fecha)}</small></article>)}</div> : <Empty>Todavía no cargaste precios.</Empty>}</section>
@@ -32,7 +32,7 @@ export function Mercado() {
       <div className="two"><Field label="Zona o mercado"><input value={f.zona} onChange={(e) => setF({ ...f, zona: e.target.value })} placeholder="Mercado Central" /></Field><Field label="Precio por kg"><input inputMode="decimal" value={f.p} onChange={(e) => setF({ ...f, p: e.target.value })} /></Field>
         <Field label="Destino"><select value={f.dest} onChange={(e) => setF({ ...f, dest: e.target.value as Dest })}>{Object.entries(DEST).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field><Field label="Moneda"><select value={f.moneda} onChange={(e) => setF({ ...f, moneda: e.target.value as 'ARS' | 'USD' })}><option value="ARS">Pesos</option><option value="USD">Dólares</option></select></Field></div>
       <Field label="Fecha"><input type="date" max={todayISO()} value={f.fecha} onChange={(e) => setF({ ...f, fecha: e.target.value })} /></Field>
-      {err && <p className="err" role="alert">{err}</p>}<button className="btn primary" onClick={() => void add()}>Guardar precio</button></section>
+      {err && <p className="err" role="alert">{err}</p>}<button className="btn primary" onClick={() => void add()}>Guardar precio</button></section></>}
     {canUse(org.plan, 'regionalPrices') ? <Regional /> : <section className="card upsell"><h2>Pizarra de precios regionales</h2><p className="muted">Compará lo que te pagan con los precios de tu región. Disponible en el plan Pro.</p><button className="btn" disabled>Conocer el plan Pro</button></section>}</div>
 }
 
