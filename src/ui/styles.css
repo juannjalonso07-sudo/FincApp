@@ -535,3 +535,31 @@ li.con-hist{flex-wrap:wrap}
 /* Cura: datos de "¿Cómo?" ya completos, en una tarjeta para pasar de un toque */
 .como-resumen{margin-top:var(--s3);display:flex;flex-direction:column;gap:var(--s2);padding:var(--s3);border-radius:var(--r-sm);background:var(--surface2);border:1px solid var(--line)}
 .fuente-met{display:flex;flex-wrap:wrap;gap:var(--s2);align-items:center}
+/* Historial del cuadro */
+.hc-tit{display:flex;gap:var(--s3);align-items:center}.hc-tit h2{margin:0}.hc-tit p{margin:0}
+.hc-sup{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:var(--s3);margin:var(--s3) 0}
+.hc-sup>div{display:grid;gap:2px;padding:var(--s3);border:1px solid var(--line);border-radius:var(--r-md);background:var(--surface)}
+.hc-sup b{font-size:var(--fs-xl);font-weight:750;letter-spacing:-.02em;font-variant-numeric:lining-nums}
+.hc-lista{list-style:none;margin:0;padding:0;display:grid}
+.hc-ev{display:grid;grid-template-columns:auto 1fr auto;gap:var(--s3);align-items:start;padding:var(--s3) 0;border-top:1px solid var(--line)}
+.hc-ev:first-child{border-top:0}
+.hc-ico{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:var(--accent-soft);color:var(--accent)}
+.hc-cura .hc-ico{background:var(--warn-soft);color:var(--warn)}
+.hc-txt{min-width:0}.hc-txt p{margin:2px 0 0;overflow-wrap:anywhere}
+.hc-l1{display:flex;flex-wrap:wrap;gap:6px var(--s2);align-items:center}
+@media (max-width:560px){.hc-ev{grid-template-columns:auto 1fr}.hc-ev>.link{grid-column:2;justify-self:start;min-height:32px}}
+.dq-acc{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+/* Cuadrillas y contratistas: labores de terceros con su estado */
+.cuadrillas .inline select{width:auto;flex:none}
+.labores li.labor{display:grid;gap:6px;padding:var(--s3) 0;border-bottom:1px dashed var(--line)}
+.labores li.labor:last-child{border-bottom:0}
+.labores li.labor .pill2{white-space:nowrap;flex:none}
+.labores li.labor.editando{box-shadow:inset 3px 0 0 var(--accent);padding-left:var(--s3)}
+.labores .acciones{display:flex;flex-wrap:wrap;gap:var(--s3);align-items:center}
+
+/* Stock de insumos: lote en el ítem de la cura y lista del galpón */
+.lote-item { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-top: .25rem }
+.lote-item select { min-height: 42px; max-width: 100% }
+.stock-item { padding: .7rem 0; border-bottom: 1px solid var(--line) }
+.stock-item:last-child { border-bottom: 0 }
+.stock-item ul { margin: .35rem 0 .35rem 52px }

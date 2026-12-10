@@ -1,3 +1,4 @@
+import { haNeta } from './cuadros'
 import type { Row } from './carencia'
 import type { Cuadro, Fertilizacion, Fertilizante, Finca, ItemFert, MetodoFert } from './types'
 import { numero } from './aplicacion'
@@ -56,10 +57,10 @@ export const unidadesTexto = (u: Unidades) => `N ${fmt(u.N)} · P₂O₅ ${fmt(u
 const fmt = (x: number) => x.toLocaleString('es-AR', { maximumFractionDigits: 1 })
 
 /** Ítems a guardar: la dosis como número y la copia del grado (los ya guardados conservan la suya). */
-export function itemsDeFert(items: { p: string; dosis: string; g?: ItemFert['g'] }[], map: Record<string, Fertilizante>): ItemFert[] {
+export function itemsDeFert(items: { p: string; dosis: string; g?: ItemFert['g']; lote?: ItemFert['lote'] }[], map: Record<string, Fertilizante>): ItemFert[] {
   return items.map((i) => {
     const f = map[i.p], g = i.g ?? (f ? { n: f.n, N: f.N, P: f.P, K: f.K, u: f.u, ...(f.u === 'L/ha' ? { dens: f.dens ?? null } : {}) } : undefined)
-    return { p: i.p, dosis: numero(i.dosis) ?? 0, ...(g ? { g } : {}) }
+    return { p: i.p, dosis: numero(i.dosis) ?? 0, ...(i.lote ? { lote: i.lote } : {}), ...(g ? { g } : {}) }
   })
 }
 
@@ -88,11 +89,11 @@ export function sugerenciaFert(xs: Row<Fertilizacion>[]): FormFert {
 /** Hectáreas fertilizadas en una finca (cuadros elegidos o la finca entera). */
 export function haFertilizadas(x: Pick<Fertilizacion, 'cuadros'>, fincaId: string, fincas: Row<Finca>[], cuadros: Row<Cuadro>[]): number | undefined {
   const sel = cuadrosDeFert(x, fincaId)
-  const sum = (ids: string[]) => ids.map((id) => cuadros.find((q) => q.id === id)?.f.ha ?? 0).reduce((a, b) => a + b, 0)
+  const sum = (ids: string[]) => ids.reduce((a, id) => { const q = cuadros.find((x) => x.id === id); return a + (q ? haNeta(q.f) : 0) }, 0)   // superficie neta: lo plantado
   if (sel) { const h = sum(sel); return h > 0 ? h : undefined }
   const fha = fincas.find((f) => f.id === fincaId)?.f.ha
   if (fha && fha > 0) return fha
-  const h = sum(cuadros.filter((q) => q.f.finca_id === fincaId).map((q) => q.id)); return h > 0 ? h : undefined
+  const h = sum(cuadros.filter((q) => q.f.finca_id === fincaId && !q.f.tipo).map((q) => q.id)); return h > 0 ? h : undefined
 }
 
 /** FERTILIZANTES DE EJEMPLO, con su grado típico. Verificá el de tu etiqueta. */

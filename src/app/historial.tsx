@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { supabase } from '../supabase/client'
 import { useAuth } from './AuthProvider'
 import { useEquipo } from './equipo'
-import { cuando, lineasCambios, titulo, type FilaHistorial, type Nombres } from '../domain/historial'
+import { cuando, lineasCambios, titulo, type FilaHistorial, type Nombres } from '../domain/correcciones'
 
 /**
  * Quién cargó, corrigió o anuló un registro (cura o cosecha) y qué cambió. Lo guarda el servidor al sincronizar

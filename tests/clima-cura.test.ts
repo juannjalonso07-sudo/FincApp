@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { climaDeHora, juntarPuntos, metAPuntos, rumbo, type MetRespuesta } from '../src/app/clima-met'
-import { lineasCambios, titulo, type FilaHistorial, type Nombres } from '../src/domain/historial'
+import { lineasCambios, titulo, type FilaHistorial, type Nombres } from '../src/domain/correcciones'
 
 const base = Date.parse('2026-12-10T12:00:00Z')
 const met = (n: number, extra: Record<string, number> = {}, simbolo = 'clearsky_day'): MetRespuesta => ({ properties: { timeseries: Array.from({ length: n }, (_, h) => ({

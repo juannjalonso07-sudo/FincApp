@@ -8,6 +8,7 @@ import type { LocalRecord } from '../db/types'
 import { useAuth } from './AuthProvider'
 import { fincaDeEjemplo } from '../domain/ejemplos'
 import { uuidv7 } from '../lib/ids'
+import { CAMPOS_PLATA, can } from '../plans/plans'
 
 /** `ejemplo`: se está mirando la finca de ejemplo (base aparte en este equipo, sin motor de sincronización). */
 interface Ctx { store: Store; engine: SyncEngine | null; ejemplo: boolean }
@@ -56,6 +57,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
           setSync({ status: 'idle', pending: 0, failed: 0, lastOk: null }); setCtx({ store, engine: null, ejemplo: true }); return
         }
         store = await Store.open(Store.dbName(user.id, org.id))
+        // El servidor ya no le manda la plata a quien no la ve; esto borra la que haya quedado de antes en este equipo.
+        if (!can.verPlata(org.role)) await store.olvidarCampos(CAMPOS_PLATA)
         if (mode === 'cloud' && supabase) { engine = new SyncEngine(store, supabaseTransport(supabase), org.id) }
         if (dead) { store.close(); return }
         setCtx({ store, engine, ejemplo: false })
@@ -64,7 +67,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       } catch (e: any) { setErr('No se pudo abrir el almacenamiento de este equipo. Si usás una ventana privada, abrí FincApp en una ventana normal.') }
     })()
     return () => { dead = true; off?.(); engine?.stop(); store?.close(); setCtx(null) }
-  }, [user?.id, org?.id, mode, ejemplo])
+  }, [user?.id, org?.id, org?.role, mode, ejemplo])
 
   if (err) return <div className="center"><div className="card"><h2>No se pudo abrir tus datos</h2><p>{err}</p></div></div>
   if (!ctx) return <div className="center"><p className="muted">{ejemplo ? 'Abriendo la finca de ejemplo…' : 'Abriendo tus datos…'}</p></div>

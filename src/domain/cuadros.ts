@@ -138,3 +138,17 @@ export function faltanDatos(c: { var?: string; hil?: number | null; dh?: number 
   if (!c.dens && !(c.dh && c.dp)) out.push('plantas por ha')
   return out
 }
+
+/** Superficie neta del cuadro: lo plantado, sin callejones, cabeceras ni acequias. Si no se cargó (o no tiene sentido), es la bruta. */
+export function haNeta(c: { ha: number; han?: number | null }): number {
+  const b = Number(c.ha) || 0, n = Number(c.han)
+  return n > 0 && (b <= 0 || n <= b) ? n : b
+}
+/** Error al cargar la superficie neta, o null si está bien. Vacío = no se sabe (se usa la bruta). */
+export function validarHaNeta(neta: number | null, bruta: number): string | null {
+  if (neta === null) return null
+  if (!Number.isFinite(neta) || neta <= 0) return 'La superficie neta tiene que ser un número mayor que 0.'
+  if (bruta > 0 && neta > bruta) return 'La superficie neta no puede ser mayor que la bruta (la neta es lo plantado, sin callejones ni cabeceras).'
+  return null
+}
+

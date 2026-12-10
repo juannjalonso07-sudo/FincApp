@@ -1,3 +1,4 @@
+import { haNeta } from './cuadros'
 import type { Row } from './carencia'
 import { cuadrosDeCura } from './carencia'
 import type { ClimaCura, Cuadro, Curacion, Finca } from './types'
@@ -85,9 +86,9 @@ export function climaTexto(c?: ClimaCura): string {
 /** Hectáreas tratadas en una finca: la suma de los cuadros elegidos o, si fue la finca entera, sus hectáreas (o la suma de sus cuadros). */
 export function haTratadas(c: Curacion, fincaId: string, fincas: Row<Finca>[], cuadros: Row<Cuadro>[]): number | undefined {
   const sel = cuadrosDeCura(c, fincaId)
-  const sum = (ids: string[]) => ids.map((id) => cuadros.find((q) => q.id === id)?.f.ha ?? 0).reduce((a, b) => a + b, 0)
+  const sum = (ids: string[]) => ids.reduce((a, id) => { const q = cuadros.find((x) => x.id === id); return a + (q ? haNeta(q.f) : 0) }, 0)   // superficie neta: lo plantado
   if (sel) { const h = sum(sel); return h > 0 ? h : undefined }
   const fha = fincas.find((f) => f.id === fincaId)?.f.ha
   if (fha && fha > 0) return fha
-  const h = sum(cuadros.filter((q) => q.f.finca_id === fincaId).map((q) => q.id)); return h > 0 ? h : undefined
+  const h = sum(cuadros.filter((q) => q.f.finca_id === fincaId && !q.f.tipo).map((q) => q.id)); return h > 0 ? h : undefined
 }

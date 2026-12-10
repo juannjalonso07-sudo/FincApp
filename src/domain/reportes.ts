@@ -13,7 +13,7 @@ export interface Tabla { titulo: string; cols: string[]; filas: (string | number
 const dmy = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`
 
 /** Cuaderno de campo de una temporada: lo que pide un auditor (GlobalG.A.P., SENASA) y el empaque. */
-export function cuaderno(o: { temp: string; fincaId?: string; fincas: Row<Finca>[]; curas: Row<Curacion>[]; cosechas: Row<Cosecha>[]; riegos: Row<Riego>[]; entregas: Row<Entrega>[]; prods: Record<string, Producto>; cuadros?: Row<Cuadro>[]; ferts?: Row<Fertilizacion>[]; fertilizantes?: Record<string, Fertilizante>; mons?: Row<Monitoreo>[]; trampas?: Record<string, Trampa> }): Tabla[] {
+export function cuaderno(o: { temp: string; plata?: boolean; fincaId?: string; fincas: Row<Finca>[]; curas: Row<Curacion>[]; cosechas: Row<Cosecha>[]; riegos: Row<Riego>[]; entregas: Row<Entrega>[]; prods: Record<string, Producto>; cuadros?: Row<Cuadro>[]; ferts?: Row<Fertilizacion>[]; fertilizantes?: Record<string, Fertilizante>; mons?: Row<Monitoreo>[]; trampas?: Record<string, Trampa> }): Tabla[] {
   const fn = (id: string) => o.fincas.find((f) => f.id === id)?.f.n ?? '—', dest = (id: string) => o.fincas.find((f) => f.id === id)?.f.dest ?? 'mercado_interno'
   /** "Toda la finca" o los números de cuadro ("1, 4, 7"), como los ve el productor en la grilla. */
   const qs = (fincaId: string, ids: string[] | null | undefined) => {
@@ -24,12 +24,12 @@ export function cuaderno(o: { temp: string; fincaId?: string; fincas: Row<Finca>
   }
   const enT = (d: string) => temporada(d) === o.temp, deF = (id: string) => !o.fincaId || id === o.fincaId, ord = <T extends { f: { fecha: string } }>(a: T, b: T) => (a.f.fecha < b.f.fecha ? -1 : 1)
   // Columnas del registro de aplicaciones de las BPA obligatorias (SENASA) y de GlobalG.A.P.: quién aplicó, con qué máquina, cuánto caldo, el clima y quién la indicó.
-  const curas: Tabla = { titulo: 'Aplicaciones fitosanitarias', cols: ['Fecha', 'Hora', 'Finca', 'Cuadros', 'Ha tratadas', 'Producto', 'Principio activo', 'Plaga', 'Dosis', 'Caldo (L/ha)', 'Caldo total (L)', 'Máquina', 'Aplicador', 'Clima', 'Responsable técnico', 'Receta', 'Carencia (días)', 'Libre desde', 'Nota'], filas: [] }
+  const curas: Tabla = { titulo: 'Aplicaciones fitosanitarias', cols: ['Fecha', 'Hora', 'Finca', 'Cuadros', 'Ha tratadas', 'Producto', 'Principio activo', 'N° SENASA', 'Lote', 'Vencimiento del lote', 'Plaga', 'Dosis', 'Caldo (L/ha)', 'Caldo total (L)', 'Máquina', 'Aplicador', 'Clima', 'Responsable técnico', 'Receta', 'Carencia (días)', 'Libre desde', 'Nota'], filas: [] }
   for (const c of o.curas.filter((c) => enT(c.f.fecha)).sort(ord)) for (const cu of c.f.cu.filter(deF)) {
     const ha0 = haTratadas(c.f, cu, o.fincas, o.cuadros ?? []), ha = ha0 === undefined ? undefined : Math.round(ha0 * 100) / 100, caldo = c.f.caldo ?? undefined, total = caldo !== undefined && ha !== undefined ? Math.round(caldo * ha) : ''
     for (const it of c.f.items) {
       const p = o.prods[it.p], car = it.car ?? p; const d = car ? diasCarencia(car, dest(cu)) : 0
-      curas.filas.push([dmy(c.f.fecha), c.f.hora ?? '', fn(cu), qs(cu, cuadrosDeCura(c.f, cu)), ha ?? '', car?.n ?? p?.n ?? '—', p?.t ?? '', it.plaga ?? '', `${it.dosis} ${p?.u ?? ''}`.trim(), caldo ?? '', total, c.f.maq ?? '', c.f.apl ?? '', climaTexto(c.f.clima), c.f.resp ?? '', c.f.receta ?? '', d, dmy(addDays(c.f.fecha, d)), c.f.nota ?? ''])
+      curas.filas.push([dmy(c.f.fecha), c.f.hora ?? '', fn(cu), qs(cu, cuadrosDeCura(c.f, cu)), ha ?? '', car?.n ?? p?.n ?? '—', p?.t ?? '', p?.senasa ?? '', it.lote?.l ?? '', it.lote?.vto ? dmy(it.lote.vto) : '', it.plaga ?? '', `${it.dosis} ${p?.u ?? ''}`.trim(), caldo ?? '', total, c.f.maq ?? '', c.f.apl ?? '', climaTexto(c.f.clima), c.f.resp ?? '', c.f.receta ?? '', d, dmy(addDays(c.f.fecha, d)), c.f.nota ?? ''])
     }
   }
   // Fertilizaciones: qué, cuánto y cómo, con las unidades de N, P₂O₅ y K₂O por hectárea que salen del grado de la etiqueta.
@@ -56,7 +56,9 @@ export function cuaderno(o: { temp: string; fincaId?: string; fincas: Row<Finca>
   for (const m of mons) for (const x of m.f.fen ?? []) fen.filas.push([dmy(m.f.fecha), fn(m.f.cu), ESP[x.esp]?.n ?? x.esp, x.cuadros?.length ? qs(m.f.cu, x.cuadros) : 'Todos los del cultivo', x.et, escalaDe(x.esp).escala, m.f.quien ?? ''])
   const cos: Tabla = { titulo: 'Cosechas', cols: ['Fecha', 'Finca', 'Cuadros', 'Destino', 'Bines', 'Kg', 'Cosecha en carencia'], filas: o.cosechas.filter((c) => enT(c.f.fecha) && deF(c.f.cu)).sort(ord).map((c) => [dmy(c.f.fecha), fn(c.f.cu), qs(c.f.cu, c.f.cuadros), DEST[c.f.dest], c.f.n, Math.round(c.f.n * c.f.kgBin), c.f.carencia ? `Sí: ${c.f.carencia.motivo}` : 'No']) }
   const rie: Tabla = { titulo: 'Riegos', cols: ['Fecha', 'Finca', 'Cuadros', 'Horas', 'm³', 'mm', 'm³/ha', 'Cómo se calculó'], filas: o.riegos.filter((r) => enT(r.f.fecha) && deF(r.f.cu)).sort(ord).map((r) => [dmy(r.f.fecha), fn(r.f.cu), qs(r.f.cu, r.f.cuadros), r.f.horas, r.f.m3, r.f.mm, r.f.m3ha ?? '', r.f.met === 'manual' ? 'Medido a mano' : r.f.met === 'mixto' ? 'Por horas (varios sistemas)' : r.f.met && r.f.met in METODOS_RIEGO ? `Por horas (${METODOS_RIEGO[r.f.met as MetodoRiego].n.toLowerCase()})` : 'Por horas']) }
-  const ent: Tabla = { titulo: 'Entregas', cols: ['Fecha', 'Finca', 'Comprador', 'Remito', 'Bines', 'Kg', 'Precio/kg', 'Moneda', 'Estado'], filas: o.entregas.filter((e) => enT(e.f.fecha) && deF(e.f.cu)).sort(ord).map((e) => [dmy(e.f.fecha), fn(e.f.cu), e.f.comprador, e.f.remito, e.f.bins, e.f.kg, e.f.precio ?? '', e.f.moneda, ESTADO_ENTREGA[e.f.estado]]) }
+  // Sin `plata` (el Encargado) no van el precio ni la moneda.
+  const plata = o.plata ?? true
+  const ent: Tabla = { titulo: 'Entregas', cols: ['Fecha', 'Finca', 'Comprador', 'Remito', 'Bines', 'Kg', ...(plata ? ['Precio/kg', 'Moneda'] : []), 'Estado'], filas: o.entregas.filter((e) => enT(e.f.fecha) && deF(e.f.cu)).sort(ord).map((e) => [dmy(e.f.fecha), fn(e.f.cu), e.f.comprador, e.f.remito, e.f.bins, e.f.kg, ...(plata ? [e.f.precio ?? '', e.f.moneda] : []), ESTADO_ENTREGA[e.f.estado]]) }
   // Datos de cada finca (RENSPA, RUT, catastro, derecho de riego): los pide el auditor al principio del cuaderno.
   const fin: Tabla = { titulo: 'Datos de las fincas', cols: ['Finca', 'Domicilio', 'Hectáreas', 'Ubicación (lat, long)', 'RENSPA', 'RUT', 'Vence el RUT', 'Catastro', 'N.º de irrigación', 'Casa', 'Galpón', 'Corriente eléctrica'],
     filas: o.fincas.filter((f) => deF(f.id)).map(({ f }) => { const u = ubicacionFinca(f); return [f.n, f.dom ?? '', f.ha ?? '', u ? textoCoord(u) : '', f.renspa ?? '', f.rut ?? '', f.rutVto ? dmy(f.rutVto) : '', f.catastro ?? '', f.irr ?? '', siNo(f.casa), siNo(f.galpon), siNo(f.luz)] }) }

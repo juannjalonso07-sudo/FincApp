@@ -14,6 +14,7 @@ import { Fincas } from './pages/Fincas'
 import { Curacion } from './pages/Curacion'
 import { Fertilizacion } from './pages/Fertilizacion'
 import { Costos } from './pages/Costos'
+import { Stock } from './pages/Stock'
 import { Monitoreo } from './pages/Monitoreo'
 import { Cosecha } from './pages/Cosecha'
 import { Riego } from './pages/Riego'
@@ -23,6 +24,7 @@ import { Mapa } from './pages/Mapa'
 import { Entregas } from './pages/Entregas'
 import { Cuadrillas } from './pages/Cuadrillas'
 import { Reportes } from './pages/Reportes'
+import { HistorialCuadro } from './pages/HistorialCuadro'
 import { PicheFlotante } from './pages/Piche'
 import { Copias, Cuenta, Miembros, PlanPage } from './pages/Cuenta'
 import { Legal, LegalLinks } from './pages/Legal'
@@ -106,26 +108,27 @@ function OrgSetup() {
     <button className="link" onClick={() => a.signOut()}>Salir</button></div></div>
 }
 
-const PAGES: { k: string; t: string; main?: boolean; sec?: 'op' | 'cuenta' }[] = [
+/** `oculta`: tiene ruta pero no va en el menú (se llega desde otra pantalla). */
+const PAGES: { k: string; t: string; main?: boolean; sec?: 'op' | 'cuenta'; oculta?: boolean }[] = [
   { k: 'inicio', t: 'Inicio', main: true }, { k: 'mapa', t: 'Mapa', main: true }, { k: 'fincas', t: 'Fincas' }, { k: 'curacion', t: 'Curación', main: true }, { k: 'cosecha', t: 'Cosecha', main: true },
-  { k: 'fertilizacion', t: 'Fertilización' }, { k: 'monitoreo', t: 'Monitoreo' }, { k: 'entregas', t: 'Entregas' }, { k: 'costos', t: 'Costos' }, { k: 'riego', t: 'Riego' }, { k: 'cuadrillas', t: 'Cuadrillas' }, { k: 'tareas', t: 'Tareas' }, { k: 'mercado', t: 'Mercado' }, { k: 'reportes', t: 'Reportes' },
+  { k: 'fertilizacion', t: 'Fertilización' }, { k: 'monitoreo', t: 'Monitoreo' }, { k: 'stock', t: 'Stock' }, { k: 'entregas', t: 'Entregas' }, { k: 'costos', t: 'Costos' }, { k: 'riego', t: 'Riego' }, { k: 'cuadrillas', t: 'Cuadrillas' }, { k: 'tareas', t: 'Tareas' }, { k: 'mercado', t: 'Mercado' }, { k: 'reportes', t: 'Reportes' }, { k: 'cuadro', t: 'Historial del cuadro', oculta: true },
   { k: 'miembros', t: 'Equipo', sec: 'cuenta' }, { k: 'plan', t: 'Plan', sec: 'cuenta' }, { k: 'copias', t: 'Copias', sec: 'cuenta' }, { k: 'cuenta', t: 'Cuenta', sec: 'cuenta' },
 ]
 function Shell() {
   const a = useAuth(); const { engine } = useData(), sync = useSync(), route = useRoute(), org = a.org!, ask = useConfirm(), ej = useEjemplo()
-  const nav: Nav = { go: (p, pr) => go(p, { f: pr?.fincaId }), preset: route.params.f ? { fincaId: route.params.f } : undefined }
+  const nav: Nav = { go: (p, pr) => go(p, { f: pr?.fincaId, c: pr?.cuadroId }), preset: route.params.f ? { fincaId: route.params.f, cuadroId: route.params.c } : undefined }
   const who = a.mode === 'local' ? 'Este equipo' : a.user?.name?.trim() || a.user?.email || 'Productor'
   const [dark, setDark] = useState(document.documentElement.dataset.theme === 'dark'), [more, setMore] = useState(false); const manual = !!themePref()
   const items = PAGES.filter((p) => p.k !== 'miembros' || (can.manageMembers(org.role) && a.mode === 'cloud'))
   const page = items.some((p) => p.k === route.page) ? route.page : 'inicio'
   useEffect(() => { document.title = `${items.find((p) => p.k === page)?.t ?? 'FincApp'} · FincApp`; setMore(false) }, [page])
   const label = { idle: sync.pending ? `${sync.pending} sin enviar` : 'Todo guardado', syncing: 'Sincronizando…', offline: 'Sin conexión: tus datos se guardan en este equipo', auth: 'Volvé a iniciar sesión', error: sync.error && /acceso/.test(sync.error) ? sync.error : 'No se pudo sincronizar. Reintentamos solos.' }[sync.status]
-  const link = (p: (typeof PAGES)[number]) => <a key={p.k} href={href(p.k)} className={`nav ${p.main ? 'main' : ''}`} aria-current={page === p.k ? 'page' : undefined}><Icon n={p.k} />{p.t}</a>
+  const link = (p: (typeof PAGES)[number]) => <a key={p.k} href={href(p.k)} className={`nav ${p.main ? 'main' : ''}`} aria-current={page === p.k || (page === 'cuadro' && p.k === 'fincas') ? 'page' : undefined}><Icon n={p.k} />{p.t}</a>
   async function salir() { if (sync.pending && !(await ask({ title: 'Hay cambios sin enviar', body: `${sync.pending} cambios todavía no llegaron a la nube. Si cerrás sesión quedan guardados en este equipo y se envían cuando vuelvas a entrar.`, ok: 'Cerrar sesión igual' }))) return; void a.signOut() }
   return <div className="shell">
     <nav className={`side ${more ? 'open' : ''}`} aria-label="Principal">
       <div className="brand"><Logo size={30} /><span>FincApp{a.orgs.length > 1 ? <select className="org-pick" value={org.id} aria-label="Empresa" onChange={(e) => a.selectOrg(e.target.value)}>{a.orgs.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select> : <small>{org.name}</small>}</span></div>
-      <div className="side-links">{items.filter((p) => !p.sec).map(link)}<div className="nav-sep" />{items.filter((p) => p.sec).map(link)}
+      <div className="side-links">{items.filter((p) => !p.sec && !p.oculta).map(link)}<div className="nav-sep" />{items.filter((p) => p.sec).map(link)}
         <button className="nav more" aria-expanded={more} onClick={() => setMore(!more)}><Icon n="mas" />Más</button></div>
       <div className="who"><span className="avatar" aria-hidden="true">{initials(who)}</span><strong title={who}>{who}</strong><span>{ROLE_NAME[org.role]} · <span className={`plan-badge ${org.plan === 'pro' ? 'pro' : ''}`}>Plan {PLAN_INFO[org.plan].name}</span></span>
         {a.mode === 'cloud' && <button className="btn small ghost out" onClick={() => void salir()}><Icon n="salir" size={16} />Cerrar sesión</button>}</div></nav>
@@ -138,8 +141,8 @@ function Shell() {
         <button className="btn small icon" aria-label={dark ? 'Tema claro' : 'Tema oscuro'} onClick={() => { setTheme(dark ? 'light' : 'dark'); setDark(!dark) }}><Icon n={dark ? 'sol' : 'luna'} /></button></header>
       <AvisoActualizacion /><AvisoEjemplo /><AvisosCelular /><InviteBanner /><FailedNotice />
       <div key={page + (route.params.f ?? '')}>
-        {page === 'inicio' && <Inicio {...nav} />}{page === 'mapa' && <Mapa {...nav} />}{page === 'fincas' && <Fincas {...nav} />}{page === 'curacion' && <Curacion {...nav} />}{page === 'fertilizacion' && <Fertilizacion {...nav} />}{page === 'monitoreo' && <Monitoreo {...nav} />}{page === 'cosecha' && <Cosecha {...nav} />}{page === 'costos' && <Costos {...nav} />}
-        {page === 'entregas' && <Entregas {...nav} />}{page === 'riego' && <Riego {...nav} />}{page === 'cuadrillas' && <Cuadrillas />}{page === 'tareas' && <Tareas />}{page === 'mercado' && <Mercado />}{page === 'reportes' && <Reportes {...nav} />}
+        {page === 'inicio' && <Inicio {...nav} />}{page === 'mapa' && <Mapa {...nav} />}{page === 'fincas' && <Fincas {...nav} />}{page === 'curacion' && <Curacion {...nav} />}{page === 'fertilizacion' && <Fertilizacion {...nav} />}{page === 'monitoreo' && <Monitoreo {...nav} />}{page === 'cosecha' && <Cosecha {...nav} />}{page === 'costos' && <Costos {...nav} />}{page === 'stock' && <Stock {...nav} />}
+        {page === 'entregas' && <Entregas {...nav} />}{page === 'riego' && <Riego {...nav} />}{page === 'cuadrillas' && <Cuadrillas />}{page === 'tareas' && <Tareas />}{page === 'mercado' && <Mercado />}{page === 'reportes' && <Reportes {...nav} />}{page === 'cuadro' && <HistorialCuadro {...nav} />}
         {page === 'miembros' && <Miembros />}{page === 'plan' && <PlanPage />}{page === 'copias' && <Copias />}{page === 'cuenta' && <Cuenta />}
       </div>
       <footer className="foot"><LegalLinks /></footer>

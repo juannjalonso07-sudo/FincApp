@@ -1,7 +1,9 @@
 import { useRef, useState } from 'react'
 import { useData } from '../DataProvider'
 import { useConfirm } from '../../ui/Dialog'
-import { useCuadros, useCuras, useFincas, useProductos, type Nav } from '../hooks'
+import { useCuadros, useCuras, useFincas, useProductos, useStock, type Nav } from '../hooks'
+import { LoteItem, AvisoSaldo } from '../stock-ui'
+import { clave, conLotes, consumoCura, loteSugerido, saldoTras } from '../../domain/stock'
 import { cuadrosDeCura, cuadrosEnCarencia, curasConSimulada, diasCarencia, itemsDeCura, libreDe, type ItemEnEdicion, type Row } from '../../domain/carencia'
 import { addDays, fmtDate, todayISO, isISO } from '../../domain/dates'
 import { PRODUCTOS_EJEMPLO } from '../../domain/ejemplos'
@@ -16,7 +18,7 @@ import { CIELOS, DIRECCIONES, FORM_VACIO, MAQUINAS, camposAplicacion, camposApli
 
 export function Curacion({ go, preset }: Nav) {
   const ask = useConfirm()
-  const { store } = useData(), fincas = useFincas(), cuadros = useCuadros(), curas = useCuras(), { rows: prods, map } = useProductos()
+  const { store } = useData(), fincas = useFincas(), cuadros = useCuadros(), curas = useCuras(), { rows: prods, map } = useProductos(), { st } = useStock()
   const [cq, setCq] = useState<Record<string, string[]>>({})   // por finca, los cuadros elegidos; sin entrada = toda la finca
   const [step, setStep] = useState(0), [cu, setCu] = useState<string[]>(preset?.fincaId ? [preset.fincaId] : []), [fecha, setFecha] = useState(todayISO())
   const saving = useRef(false), formRef = useRef<HTMLElement>(null)
@@ -39,6 +41,10 @@ export function Curacion({ go, preset }: Nav) {
     if (cu.includes(id)) { setCu(cu.filter((x) => x !== id)); const { [id]: _, ...rest } = cq; setCq(rest) } else setCu([...cu, id])
   }
 
+  /** El lote sale solo del galpón: el que vence primero entre los que tienen saldo. Si no se lleva stock de ese producto, queda sin lote. */
+  const conLote = (it: ItemEnEdicion): ItemEnEdicion => { const l = loteSugerido(st.get(clave('producto', it.p)), fecha); return l ? { ...it, lote: l } : it }
+  /** Ítems a guardar, con el lote de los nuevos (los que ya estaban en una cura guardada conservan el suyo, o ninguno). */
+  const itemsFinales = () => conLotes(itemsDeCura(items, map), 'producto', st, fecha, (_, i) => !items[i].car)
   const resumen = cu.map((id) => {
     const sel = cq[id]?.length ? cq[id] : undefined
     const sim = libreDe(id, dest(id), curasConSimulada(curas, { fecha, cu: [id], items: items.map((i) => ({ p: i.p, dosis: Number(i.dosis.replace(',', '.')) || 0, ...(i.car ? { car: i.car } : {}) })), nota: '', ...(sel ? { cuadros: { [id]: sel } } : {}) }, editId), map, undefined, sel)
@@ -60,7 +66,7 @@ export function Curacion({ go, preset }: Nav) {
   async function guardar() {
     if (saving.current) return; saving.current = true
     try {
-    const its = itemsDeCura(items, map)
+    const its = itemsFinales()
     const parcial = Object.keys(cuadrosAGuardar).length > 0
     // Al corregir se mandan todos los campos: `cuadros: {}` vuelve a "toda la finca" y los datos de la aplicación que se borraron se vacían (un patch no puede sacar un campo).
     await store.patch('curacion', editId ?? uuidv7(), { fecha, cu, items: its, nota: nota.trim(), ...(parcial || editId ? { cuadros: cuadrosAGuardar } : {}), ...(editId ? camposAplicacionCorreccion(ap) : camposAplicacion(ap)) })
@@ -74,7 +80,7 @@ export function Curacion({ go, preset }: Nav) {
   function editar(c: Row<Cura>) {
     setEditId(c.id); setCu([...c.f.cu]); setCq(Object.fromEntries(Object.entries(c.f.cuadros ?? {}).filter(([id, l]) => c.f.cu.includes(id) && l.length)))
     setFecha(c.f.fecha); setNota(c.f.nota ?? ''); setAp(formDeCura(c.f)); setApListo(true); setAbierto(!completo(formDeCura(c.f))); setMet(null); setVerHist(null); setNuevo(false); setErr(null); setOk(null); setStep(0)
-    setItems(c.f.items.map((i) => ({ p: i.p, dosis: String(i.dosis), plaga: i.plaga ?? '', ...(i.car ? { car: i.car } : {}) })))
+    setItems(c.f.items.map((i) => ({ p: i.p, dosis: String(i.dosis), plaga: i.plaga ?? '', ...(i.car ? { car: i.car } : {}), ...(i.lote ? { lote: i.lote } : {}) })))
     formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
   /**
@@ -102,6 +108,12 @@ export function Curacion({ go, preset }: Nav) {
   }
   const dondeCura = (c: Cura) => c.cu.map((id) => { const n = fincas.find((f) => f.id === id)?.f.n ?? '—', sel = cuadrosDeCura(c, id); return sel ? `${n} (${nombresCuadros(sel, cuadros, cols(id))})` : n }).join(', ')
   const nombres = { producto: (id: string) => map[id]?.n, finca: (id: string) => fincas.find((f) => f.id === id)?.f.n, cuadros: (ids: string[], f?: string) => nombresCuadros(ids, cuadros, f ? cols(f) : 1) }
+  /** Cómo queda el galpón con esta cura (al corregir, la versión vieja ya estaba descontada). */
+  function saldoCura() {
+    const nueva: Cura = { fecha, cu, items: itemsDeCura(items, map), nota: '', ...(Object.keys(cuadrosAGuardar).length ? { cuadros: cuadrosAGuardar } : {}), ...camposAplicacion(ap) }
+    const vieja = editId ? curas.find((c) => c.id === editId)?.f : undefined
+    return saldoTras(st, 'producto', nueva.items, consumoCura(nueva, map, fincas, cuadros), vieja?.items, vieja && consumoCura(vieja, map, fincas, cuadros))
+  }
   const hist = [...curas].sort((a, b) => (a.f.fecha < b.f.fecha ? 1 : -1)).slice(0, 15)
 
   const editando = editId ? curas.find((c) => c.id === editId) : undefined
@@ -117,9 +129,10 @@ export function Curacion({ go, preset }: Nav) {
           return <div key={i} className="item cura-item"><ProductoFoto p={p} /><div className="cura-item-cuerpo"><div className="between"><strong>{p?.n ?? it.car?.n ?? 'Producto quitado'}</strong><button className="link bad" onClick={() => setItems(items.filter((_, j) => j !== i))}>Quitar</button></div>
             <div className="cura-item-campos"><label>Cuánto le echaste <span className="prow"><input aria-label={`Dosis de ${p?.n ?? it.car?.n}`} inputMode="decimal" value={it.dosis} onChange={(e) => set('dosis', e.target.value)} /><span className="muted">{p?.u}</span></span></label>
               <label>Para qué plaga <input aria-label={`Plaga de ${p?.n ?? it.car?.n}`} value={it.plaga} onChange={(e) => set('plaga', e.target.value)} placeholder="Opcional" maxLength={80} /></label></div>
-            <span className="muted small">Carencia: {(it.car ?? p) && diasCarencia((it.car ?? p)!, cu.some((c) => dest(c) === 'exportacion') ? 'exportacion' : 'mercado_interno')} días</span></div></div> })}
+            <span className="muted small">Carencia: {(it.car ?? p) && diasCarencia((it.car ?? p)!, cu.some((c) => dest(c) === 'exportacion') ? 'exportacion' : 'mercado_interno')} días</span>
+            <LoteItem s={st.get(clave('producto', it.p))} lote={it.lote} fecha={fecha} onChange={(lote) => setItems(items.map((x, j) => (j === i ? { ...x, lote } : x)))} /></div></div> })}
         <h3>{items.length ? 'Agregar otro producto' : 'Elegí lo que aplicaste'}</h3>
-        <div className="prod-grid">{prods.map((p) => <button key={p.id} className="prod-tile" onClick={() => setItems([...items, { p: p.id, dosis: String(p.f.d), plaga: p.f.plaga ?? '' }])}><ProductoFoto p={p.f} px={56} /><span><strong>{p.f.n}</strong><span className="muted small">{[p.f.t, p.f.plaga].filter(Boolean).join(' · ')}</span></span></button>)}
+        <div className="prod-grid">{prods.map((p) => <button key={p.id} className="prod-tile" onClick={() => setItems([...items, conLote({ p: p.id, dosis: String(p.f.d), plaga: p.f.plaga ?? '' })])}><ProductoFoto p={p.f} px={56} /><span><strong>{p.f.n}</strong><span className="muted small">{[p.f.t, p.f.plaga].filter(Boolean).join(' · ')}</span></span></button>)}
           {!nuevo && <button className="prod-tile nuevo" onClick={() => setNuevo(true)}><span className="prod-mas" aria-hidden="true">+</span><span><strong>Otro producto</strong><span className="muted small">¿No está en la lista? Cargalo con foto.</span></span></button>}</div>
         {nuevo && <div className="detail"><h3>Producto nuevo</h3><ProductoForm boton="Guardar y agregar a la cura" onCancel={() => setNuevo(false)} onSaved={(id, p) => { setItems((xs) => [...xs, { p: id, dosis: String(p.d), plaga: p.plaga ?? '' }]); setNuevo(false) }} /></div>}
         <p className="muted small">La dosis viene cargada con la habitual del producto. Cambiala si usaste otra.</p></>}
@@ -140,9 +153,10 @@ export function Curacion({ go, preset }: Nav) {
         <h3>Responsable técnico</h3>
         <div className="two"><Field label="Quién indicó la cura (nombre y matrícula)"><input value={ap.resp} onChange={(e) => setA('resp', e.target.value)} maxLength={100} placeholder="Ej.: Ing. Agr. Ana Pérez, MP 1234" /></Field>
           <Field label="N° de receta agronómica (si tu provincia la pide)"><input value={ap.receta} onChange={(e) => setA('receta', e.target.value)} maxLength={40} /></Field></div></>}</>}
-      {step === 3 && <><h2>Revisá antes de guardar</h2><p>Aplicación del <strong>{fmtDate(fecha)}</strong>:</p><ul className="plain">{items.map((i, k) => <li key={k} className="prow"><ProductoFoto p={map[i.p]} px={32} /><span><strong>{map[i.p]?.n ?? i.car?.n}</strong> · {i.dosis} {map[i.p]?.u}{i.plaga.trim() && <> · para {i.plaga.trim()}</>}</span></li>)}</ul>
+      {step === 3 && <><h2>Revisá antes de guardar</h2><p>Aplicación del <strong>{fmtDate(fecha)}</strong>:</p><ul className="plain">{items.map((i, k) => <li key={k} className="prow"><ProductoFoto p={map[i.p]} px={32} /><span><strong>{map[i.p]?.n ?? i.car?.n}</strong> · {i.dosis} {map[i.p]?.u}{i.plaga.trim() && <> · para {i.plaga.trim()}</>}{i.lote && <span className="muted"> · lote {i.lote.l}</span>}</span></li>)}</ul>
         <ul className="plain">{resumen.map((r) => <li key={r.id}><strong>{r.nombre}</strong> ({r.donde}): libre para cosechar el <strong>{fmtDate(r.libre)}</strong> ({r.libre > todayISO() ? `faltan ${Math.round((Date.parse(r.libre) - Date.parse(todayISO())) / 864e5)} días` : 'ya libre'})</li>)}</ul>
         <ResumenAplicacion ap={ap} />
+        <AvisoSaldo saldos={saldoCura()} nombre={(p) => map[p]?.n ?? 'el producto'} />
         <Field label="Nota (opcional)"><input value={nota} onChange={(e) => setNota(e.target.value)} maxLength={200} /></Field></>}
       {err && <p className="err" role="alert">{err}</p>}{ok && <p className="ok" role="status">{ok} <button className="link" onClick={() => go('inicio')}>Ver Inicio</button></p>}
       <div className="quick">{step > 0 && <button className="btn" onClick={() => setStep(step - 1)}>Anterior</button>}{step < 3 ? <button className="btn primary" onClick={siguiente}>Siguiente</button> : <button className="btn primary" onClick={() => void guardar()}>{editId ? 'Guardar corrección' : 'Guardar cura'}</button>}</div></section>}
@@ -180,9 +194,12 @@ function ProductosVacio() {
 }
 
 function Productos() {
-  const { store } = useData(), { rows } = useProductos()
+  const { store } = useData(), { rows } = useProductos(), [edit, setEdit] = useState<string | null>(null)
   return <details className="card"><summary><strong>Mis productos ({rows.length})</strong></summary>
-    <ul className="plain">{rows.map((p) => <li key={p.id} className="between"><span className="prow"><ProductoFoto p={p.f} px={40} /><span>{p.f.n} <span className="muted small">{p.f.plaga ? `· para ${p.f.plaga} ` : ''}· carencia {p.f.c} d (interno) / {p.f.e} d (exportación) · {p.f.d} {p.f.u}</span></span></span><button className="link bad" onClick={() => void store.remove('producto', p.id)}>Quitar</button></li>)}</ul>
+    <ul className="plain">{rows.map((p) => <li key={p.id}>{edit === p.id
+      ? <div className="detail"><h3>Corregir {p.f.n}</h3><ProductoForm key={p.id} editar={{ id: p.id, p: p.f }} boton="Guardar cambios" onCancel={() => setEdit(null)} onSaved={() => setEdit(null)} /><p className="muted small">Las curas ya guardadas no cambian: conservan la carencia que tenía el producto cuando se aplicó.</p></div>
+      : <div className="between"><span className="prow"><ProductoFoto p={p.f} px={40} /><span>{p.f.n} <span className="muted small">{p.f.plaga ? `· para ${p.f.plaga} ` : ''}· carencia {p.f.c} d (interno) / {p.f.e} d (exportación) · {p.f.d} {p.f.u}{p.f.senasa ? ` · SENASA ${p.f.senasa}` : ''}</span></span></span>
+        <span className="acciones"><button className="link" aria-label={`Editar ${p.f.n}`} onClick={() => setEdit(p.id)}>Editar</button><button className="link bad" onClick={() => void store.remove('producto', p.id)}>Quitar</button></span></div>}</li>)}</ul>
     <h3>Agregar producto</h3><ProductoForm /></details>
 }
 export { addDays }

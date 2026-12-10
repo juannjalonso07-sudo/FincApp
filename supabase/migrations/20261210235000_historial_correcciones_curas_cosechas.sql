@@ -14,7 +14,8 @@
 --
 -- Qué NO cambia: sync_push y sync_pull siguen idénticas (el trigger se dispara después del
 -- update que ya hacen), entity_types, invitaciones, policies y permisos existentes.
--- Si un cambio llega viejo y no gana en ningún campo, no se registra nada.
+-- Si un cambio llega viejo y no gana en ningún campo, no se registra nada. Los campos de plata
+-- (entity_types.campos_plata, migración encargado_sin_ver_plata) no se copian: el Encargado lee el historial.
 -- Volver a correrla no cambia nada (if not exists / create or replace / drop policy if exists).
 -- Para deshacerla: drop trigger records_historial on public.records;
 --                  drop function private.registrar_historial(); drop table public.record_history;
@@ -45,6 +46,7 @@ create or replace function private.registrar_historial() returns trigger
 language plpgsql security definer set search_path = '' as $$
 declare
   cambios jsonb := '{}'::jsonb; k text; accion text;
+  plata text[] := coalesce((select e.campos_plata from public.entity_types e where e.name = new.entity), '{}'::text[]);
 begin
   accion := case when new.deleted and not old.deleted then 'anulacion'
                  when old.deleted and not new.deleted then 'restauracion'
@@ -52,7 +54,7 @@ begin
                  else 'correccion' end;
   if accion = 'correccion' or accion = 'restauracion' then
     for k in select jsonb_object_keys(new.fields) union select jsonb_object_keys(old.fields) loop
-      if (old.fields -> k) is distinct from (new.fields -> k) then
+      if (old.fields -> k) is distinct from (new.fields -> k) and not (k = any(plata)) then   -- la plata no va al historial: el Encargado lo lee
         cambios := cambios || jsonb_build_object(k, jsonb_build_object('antes', old.fields -> k, 'despues', new.fields -> k));
       end if;
     end loop;
