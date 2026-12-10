@@ -41,7 +41,12 @@ export function fincaDeEjemplo(hoy: string, id: () => string): Item[] {
   // Precios de referencia (por L o kg) solo para que la pantalla Costos muestre algo: no se copian a los productos propios.
   const PRECIO: Record<string, number> = { Spinosad: 210000, 'Oxicloruro de cobre': 9500, Abamectina: 38000, 'Azufre mojable': 2600, Tebuconazol: 42000, 'Aceite mineral': 3200 }
   for (const p of PRODUCTOS_EJEMPLO) prod[p.n] = add('producto', { ...p, pr: PRECIO[p.n] ?? null })
-  const item = (n: string, dosis: number, plaga?: string) => { const p = PRODUCTOS_EJEMPLO.find((x) => x.n === n)!; return { p: prod[n], dosis, ...(plaga ? { plaga } : {}), car: { n: p.n, c: p.c, e: p.e } } }
+  // Stock del galpón: compras con lote y vencimiento; las curas de abajo toman el lote solas y lo usado se descuenta.
+  const lote: Record<string, { m: string; l: string; vto: string }> = {}
+  const compra = (n: string, cant: number, l: string, vto: string, dias: number) => { lote[n] = { m: add('movstock', { fecha: addDays(hoy, dias), tipo: 'compra', clase: 'producto', p: prod[n], cant, lote: l, vto, prov: 'Agroinsumos del Valle', doc: `Rto 0002-000${4410 + cant}` }), l, vto } }
+  compra('Oxicloruro de cobre', 25, 'OX-2391', addDays(hoy, 540), -40); compra('Aceite mineral', 40, 'AM-0715', addDays(hoy, 720), -40)
+  compra('Spinosad', 1, 'SP-24118', addDays(hoy, 400), -30); compra('Tebuconazol', 5, 'TB-1102', addDays(hoy, 45), -30)
+  const item = (n: string, dosis: number, plaga?: string) => { const p = PRODUCTOS_EJEMPLO.find((x) => x.n === n)!; return { p: prod[n], dosis, ...(plaga ? { plaga } : {}), car: { n: p.n, c: p.c, e: p.e }, ...(lote[n] ? { lote: lote[n] } : {}) } }
   const apl = { hora: '07:30', apl: 'Pedro Gómez', resp: 'Ing. Agr. Laura Díaz (MP 1234)', maq: 'Turbopulverizadora 2000 L', caldo: 1500 }
   add('curacion', { fecha: addDays(hoy, -25), cu: [fincaId], items: [item('Oxicloruro de cobre', 2, 'Torque'), item('Aceite mineral', 5)], nota: '', ...apl, clima: { viento: 5, dir: 'S', temp: 16, hum: 60, cielo: 'Despejado' } })
   add('curacion', { fecha: addDays(hoy, -12), cu: [fincaId], items: [item('Spinosad', 0.15, 'Grafolita')], nota: '', ...apl, clima: { viento: 8, dir: 'SE', temp: 21, hum: 50, cielo: 'Despejado' } })

@@ -220,6 +220,14 @@ describe('operación, cobro y legal (antes migración 0004, hoy en el baseline)'
       { op: 'g3', entity: 'gasto', id, hlc: hl(), del: true }])])).rows[0] as any
     expect(r.r.applied).toEqual(['g1', 'g2', 'g3'])
   })
+  it('movimientos de stock son un tipo válido y el Encargado carga compras, las corrige y las anula', async () => {
+    const id = uuidv7()
+    const r = (await asUser(db, MGR, `select sync_push('${org}', $1::jsonb) r`, [JSON.stringify([
+      { op: 's1', entity: 'movstock', id, hlc: hl(), set: { fecha: '2026-12-10', tipo: 'compra', clase: 'producto', p: 'x', cant: 20, lote: 'A123', vto: '2028-03-01' } },
+      { op: 's2', entity: 'movstock', id, hlc: hl(), set: { cant: 25 } },
+      { op: 's3', entity: 'movstock', id, hlc: hl(), del: true }])])).rows[0] as any
+    expect(r.r.applied).toEqual(['s1', 's2', 's3'])
+  })
   it('trampas y monitoreos son tipos válidos y el Encargado los carga, corrige y anula', async () => {
     const t = uuidv7(), m = uuidv7()
     const r = (await asUser(db, MGR, `select sync_push('${org}', $1::jsonb) r`, [JSON.stringify([

@@ -3,7 +3,8 @@ import { useRecords } from './DataProvider'
 import { useAuth } from './AuthProvider'
 import { can } from '../plans/plans'
 import type { Row } from '../domain/carencia'
-import type { Finca, Cuadro, Producto, Curacion, Cosecha, Riego, Tarea, Precio, Turno, Cuadrilla, Entrega, Fertilizacion, Fertilizante, Monitoreo, Trampa } from '../domain/types'
+import type { Finca, Cuadro, Producto, Curacion, Cosecha, Riego, Tarea, Precio, Turno, Cuadrilla, Entrega, Fertilizacion, Fertilizante, Monitoreo, Trampa, MovStock } from '../domain/types'
+import { calcularStock, type StockInsumo } from '../domain/stock'
 
 export function useRows<T>(entity: string): Row<T>[] {
   const r = useRecords(entity)
@@ -38,6 +39,14 @@ export function useProductos() {
   const rows = useRows<Producto>('producto')
   const map = useMemo(() => Object.fromEntries(rows.map((r) => [r.id, r.f])), [rows])
   return { rows, map }
+}
+export const useMovStock = () => useRows<MovStock>('movstock')
+/** Stock del galpón: compras y ajustes menos lo aplicado en curas y fertilizaciones (ver src/domain/stock.ts). */
+export function useStock(): { st: Map<string, StockInsumo>; movs: Row<MovStock>[] } {
+  const movs = useMovStock(), curas = useCuras(), ferts = useFertilizaciones(), fincas = useFincas(), cuadros = useCuadros()
+  const { map: productos } = useProductos(), { map: fertilizantes } = useFertilizantes()
+  const st = useMemo(() => calcularStock({ movs, curas, ferts, productos, fertilizantes, fincas, cuadros }), [movs, curas, ferts, productos, fertilizantes, fincas, cuadros])
+  return { st, movs }
 }
 /** Cultivo principal de una finca (el que más cuadros ocupa). */
 export function topEsp(cuadros: Row<Cuadro>[], fincaId: string): string | null {
