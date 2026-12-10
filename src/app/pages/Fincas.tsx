@@ -10,7 +10,7 @@ import { DEST, type Dest, type Cuadro, type Finca } from '../../domain/types'
 import { PLAN_INFO, can, fincasLeft } from '../../plans/plans'
 import { uuidv7 } from '../../lib/ids'
 import { CeldaCuadro, Empty, Field, Fruit } from '../ui'
-import { ELEMENTOS, FORMAS, ICONO_ELEMENTO, MAX_TAM, anchoDe, esCultivo, largoDe, lugarPara, tamanoInicial, validarTamano, type Forma, type TipoElemento } from '../../domain/cuadros'
+import { ELEMENTOS, FORMAS, ICONO_ELEMENTO, MAX_TAM, anchoDe, esCultivo, largoDe, lugarPara, tamanoInicial, validarHaNeta, validarTamano, type Forma, type TipoElemento } from '../../domain/cuadros'
 import { Icon } from '../../ui/icons'
 import { MAX_COLS, asignarPlantas, etiquetaCuadro, faltanDatos, nroCuadro, filasNecesarias, lugaresLibres, mover, reacomodar, repartirCuadros, validarAlta, validarReparto, type PlantaAlta } from '../../domain/cuadros'
 
@@ -117,9 +117,9 @@ export function Fincas({ go, preset }: Nav) {
               <CeldaCuadro c={c.f} cols={finca.f.cols} fruta={22} /></button> })}</div>
       {owner && <div className="plano-add"><span className="muted small">Agregar al plano:</span><div className="chips" role="group" aria-label="Agregar al plano">{(Object.keys(ELEMENTOS) as TipoElemento[]).map((t) => <button key={t} type="button" className="chip" onClick={() => void agregarElemento(t)}><Icon n={ICONO_ELEMENTO[t]} size={16} />{ELEMENTOS[t]}</button>)}</div></div>}
       {cell && cell.f.tipo && <ElementoEditor key={cell.id} c={cell} owner={owner} onClose={() => setQ(null)} onTamano={(w, h) => cambiarTamano(cell, w, h)} onMove={(di, dj) => void moverCuadro(cell.id, di, dj)} onRemove={() => void quitarCuadro(cell)} cols={finca.f.cols} />}
-      {cell && !cell.f.tipo && <CuadroEditor key={cell.id} datos={can.editCuadroDatos(org.role)} onTamano={(w, h) => cambiarTamano(cell, w, h)} c={cell} cols={finca.f.cols} owner={owner} lib={vars.map((v) => v.f).filter((v) => v.esp === cell.f.esp).map((v) => v.n)} onClose={() => setQ(null)}
+      {cell && !cell.f.tipo && <CuadroEditor key={cell.id} datos={can.editCuadroDatos(org.role)} onTamano={(w, h) => cambiarTamano(cell, w, h)} c={cell} cols={finca.f.cols} owner={owner} lib={vars.map((v) => v.f).filter((v) => v.esp === cell.f.esp).map((v) => v.n)} onClose={() => setQ(null)} onHistorial={() => go('cuadro', { fincaId: finca.id, cuadroId: cell.id })}
         onMove={(di, dj) => void moverCuadro(cell.id, di, dj)} onRemove={() => void quitarCuadro(cell)} />}
-      <DatosCuadros key={`dc${finca.id}`} cultivos={cultivos} cols={finca.f.cols} sel={q} onEditar={(id) => { setBrush(null); setQ(id); setTimeout(() => document.getElementById('cuadro-editor')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60) }} />
+      <DatosCuadros key={`dc${finca.id}`} cultivos={cultivos} cols={finca.f.cols} sel={q} onEditar={(id) => { setBrush(null); setQ(id); setTimeout(() => document.getElementById('cuadro-editor')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60) }} onHistorial={(id) => go('cuadro', { fincaId: finca.id, cuadroId: id })} />
       {owner && <OrganizarCuadros key={finca.id} finca={finca} mine={mine} />}
     </section>}
 
@@ -152,7 +152,7 @@ export function Fincas({ go, preset }: Nav) {
       : <p className="muted">Solo el Dueño puede crear o quitar fincas. Vos podés cargar curaciones, riegos y cosechas.</p>}</div>
 }
 
-function CuadroEditor({ c, cols, owner, datos, lib, onClose, onMove, onRemove, onTamano }: { c: { id: string; f: Cuadro }; cols: number; owner: boolean; datos: boolean; lib: string[]; onClose(): void; onMove(di: number, dj: number): void; onRemove(): void; onTamano(w: number, h: number): Promise<string | null> }) {
+function CuadroEditor({ c, cols, owner, datos, lib, onClose, onHistorial, onMove, onRemove, onTamano }: { c: { id: string; f: Cuadro }; cols: number; owner: boolean; datos: boolean; lib: string[]; onClose(): void; onHistorial(): void; onMove(di: number, dj: number): void; onRemove(): void; onTamano(w: number, h: number): Promise<string | null> }) {
   const { store } = useData(), [s, setS] = useState(''), [web, setWeb] = useState<string[] | null>(null), [msg, setMsg] = useState<string | null>(null), [busy, setBusy] = useState(false), [open, setOpen] = useState(!c.f.var)
   const set = (p: Partial<Cuadro>) => store.patch('cuadro', c.id, p as Record<string, unknown>)
   const all = [...new Set([...(VARS[c.f.esp] ?? []), ...lib])], hit = all.filter((n) => !s || norm(n).includes(norm(s))), exact = all.some((n) => norm(n) === norm(s))
@@ -163,7 +163,7 @@ function CuadroEditor({ c, cols, owner, datos, lib, onClose, onMove, onRemove, o
     try { const r = await fetch(`https://es.wikipedia.org/w/api.php?action=opensearch&limit=8&format=json&origin=*&search=${encodeURIComponent(`${ESP[c.f.esp]?.n} ${s.trim() || 'variedad'}`)}`); const j = await r.json(); const t = [...new Set<string>((j[1] ?? []).map((x: string) => x.replace(/\s*\(.*\)$/, '')))]; setWeb(t); if (!t.length) setMsg('No encontré resultados. Podés agregarla escribiendo el nombre.') }
     catch { setMsg('No se pudo buscar ahora. Revisá la conexión o agregala escribiendo el nombre.') } finally { setBusy(false) }
   }
-  return <div className="editor" id="cuadro-editor"><div className="between"><h3>Editar {etiquetaCuadro(c.f, cols).toLowerCase().startsWith('cuadro') ? etiquetaCuadro(c.f, cols).toLowerCase() : `“${etiquetaCuadro(c.f, cols)}”`}</h3><button className="link" onClick={onClose}>Cerrar</button></div>
+  return <div className="editor" id="cuadro-editor"><div className="between"><h3>Editar {etiquetaCuadro(c.f, cols).toLowerCase().startsWith('cuadro') ? etiquetaCuadro(c.f, cols).toLowerCase() : `“${etiquetaCuadro(c.f, cols)}”`}</h3><span className="quick"><button className="btn small" onClick={onHistorial}><Icon n="reportes" size={16} />Ver historial</button><button className="link" onClick={onClose}>Cerrar</button></span></div>
     {owner && <Field label="Nombre del cuadro (opcional)"><input key={`n${c.f.nom ?? ''}`} defaultValue={c.f.nom ?? ''} maxLength={40} placeholder="Ej.: Lote del fondo" onBlur={(e) => { const v = e.target.value.trim().replace(/\s+/g, ' '); if (v !== (c.f.nom ?? '')) void set({ nom: v }) }} /></Field>}
     <div className="two"><Field label="Cultivo"><select disabled={!owner} value={c.f.esp} onChange={(e) => { void set({ esp: e.target.value, var: '', pie: '' }); setOpen(true) }}>{Object.keys(ESP).map((k) => <option key={k} value={k}>{ESP[k].n}</option>)}</select></Field>
       <Field label="Estado"><select value={c.f.estado} onChange={(e) => void set({ estado: e.target.value as Cuadro['estado'] })}><option value="vacio">Vacío</option><option value="joven">Joven</option><option value="produccion">En producción</option></select></Field></div>
@@ -173,7 +173,8 @@ function CuadroEditor({ c, cols, owner, datos, lib, onClose, onMove, onRemove, o
       <div className="quick">{s.trim() && !exact && <button className="btn small primary" onClick={() => void pick(s.trim(), true)}>+ Agregar “{s.trim()}” a mi biblioteca</button>}<button className="btn small" disabled={busy} onClick={() => void buscar()}>{busy ? 'Buscando…' : 'Buscar en internet'}</button></div>
       {msg && <p className="err" role="alert">{msg}</p>}{web && <><div className="chips">{web.map((n) => <button key={n} className="chip" onClick={() => void pick(n, true)}>+ {n}</button>)}</div><p className="muted small">Resultados de Wikipedia. Al tocar uno se guarda en tu biblioteca y queda disponible sin conexión.</p></>}</div>}
     <div className="two"><Field label="Año de plantación"><input disabled={!owner} inputMode="numeric" key={`a${c.f.anio}`} defaultValue={c.f.anio} onBlur={(e) => { const n = Number(e.target.value); if (Number.isInteger(n) && n > 1950 && n <= YEAR + 1) void set({ anio: n }); else e.target.value = String(c.f.anio) }} /></Field>
-      <Field label="Superficie del cuadro (ha)"><input disabled={!owner} inputMode="decimal" key={`h${c.f.ha}`} defaultValue={c.f.ha} onBlur={(e) => { const n = Number(e.target.value.replace(',', '.')); if (n > 0 && n < 10000) void set({ ha: n }); else e.target.value = String(c.f.ha) }} /></Field></div>
+      <Field label="Superficie bruta (ha)"><input disabled={!owner} inputMode="decimal" key={`h${c.f.ha}`} defaultValue={c.f.ha} onBlur={(e) => { const n = Number(e.target.value.replace(',', '.')); if (n > 0 && n < 10000) void set({ ha: n }); else e.target.value = String(c.f.ha) }} /></Field></div>
+    <SuperficieNeta c={c} owner={owner} set={set} />
     <ComoPlantado c={c} owner={datos} set={set} />
     {owner && <TamanoForma c={c} onTamano={onTamano} onForma={(f) => void set({ forma: f })} />}
     {owner ? <div className="between wrap"><div className="quick" role="group" aria-label="Mover el cuadro"><span className="muted small">Mover:</span>
@@ -183,6 +184,14 @@ function CuadroEditor({ c, cols, owner, datos, lib, onClose, onMove, onRemove, o
         <button type="button" className="btn small" aria-label="Mover a la derecha" disabled={c.f.i + anchoDe(c.f) >= cols} onClick={() => onMove(1, 0)}>→</button></div>
       <button type="button" className="link bad" onClick={onRemove}>Quitar cuadro</button></div>
       : <p className="muted small">El cultivo, el año, la superficie, el nombre y el lugar en el plano los cambia el Dueño.</p>}</div>
+}
+
+/** Superficie neta: lo plantado, sin callejones, cabeceras ni acequias. Con ella se calculan las ha tratadas, los totales de caldo y fertilizante, y los kg/ha. */
+function SuperficieNeta({ c, owner, set }: { c: { id: string; f: Cuadro }; owner: boolean; set(p: Partial<Cuadro>): unknown }) {
+  const [err, setErr] = useState<string | null>(null), bruta = Number(c.f.ha) || 0
+  return <Field label="Superficie neta plantada (ha, opcional)" error={err}><input disabled={!owner} inputMode="decimal" key={`hn${c.f.han ?? ''}`} defaultValue={c.f.han ?? ''} placeholder={`Igual a la bruta (${String(bruta).replace('.', ',')})`} aria-invalid={!!err}
+    onBlur={(e) => { const t = e.target.value.trim(), n = t ? Number(t.replace(',', '.')) : null, m = validarHaNeta(n, bruta); setErr(m); if (m) return; if ((n ?? null) !== (c.f.han ?? null)) void set({ han: n }) }} />
+    <small className="muted">Sin callejones, cabeceras ni acequias. Se usa para las hectáreas tratadas, los totales de caldo y fertilizante, y los kilos por hectárea.</small></Field>
 }
 
 /** Tamaño en el plano (casillas de ancho y de largo) y forma. Es solo el dibujo: las hectáreas se cargan aparte. */
@@ -299,7 +308,7 @@ function CamposFinca({ f, editable, set, haCuadros, onMapa }: { f: Partial<Finca
 }
 
 /** Lista de los cuadros con sus datos (año, superficie, hileras, marco, conducción…) para ver de un vistazo qué falta y completarlo. */
-function DatosCuadros({ cultivos, cols, sel, onEditar }: { cultivos: { id: string; f: Cuadro }[]; cols: number; sel: string | null; onEditar(id: string): void }) {
+function DatosCuadros({ cultivos, cols, sel, onEditar, onHistorial }: { cultivos: { id: string; f: Cuadro }[]; cols: number; sel: string | null; onEditar(id: string): void; onHistorial(id: string): void }) {
   const lista = [...cultivos].sort((a, b) => nroCuadro(a.f, cols) - nroCuadro(b.f, cols)), faltan = (c: Cuadro) => faltanDatos(c)
   const completos = lista.filter((c) => !faltan(c.f).length).length
   // Abierta mientras falten datos (la lista llega después del primer render), salvo que la persona la cierre.
@@ -309,11 +318,12 @@ function DatosCuadros({ cultivos, cols, sel, onEditar }: { cultivos: { id: strin
   return <details className="datos-finca" open={abierta} onToggle={(e) => { const o = (e.target as HTMLDetailsElement).open; if (o !== abierta) setOpen(o) }}>
     <summary><strong>Datos de los cuadros</strong> <span className="muted small">{completos === lista.length ? 'Todos completos' : `${completos} de ${lista.length} completos`}</span></summary>
     <div className="dq-lista">{lista.map((c) => { const f = c.f, falta = faltan(f), dens = f.dens ?? plantasHa(f.dh, f.dp)
-      const datos = [f.anio ? `Plantado en ${f.anio}` : '', f.ha ? `${coma(f.ha)} ha` : '', f.hil ? `${f.hil} hileras` : '', f.dh && f.dp ? `Marco ${coma(f.dh)} × ${coma(f.dp)} m` : f.dh ? `${coma(f.dh)} m entre hileras` : '', dens ? `${dens.toLocaleString('es-AR')} pl/ha` : '', f.cond ?? '', f.tplan ?? '', f.pie ? `Pie ${f.pie}` : ''].filter(Boolean)
+      const datos = [f.anio ? `Plantado en ${f.anio}` : '', f.ha ? `${coma(f.ha)} ha${f.han && f.han !== f.ha ? ` (${coma(f.han)} netas)` : ''}` : '', f.hil ? `${f.hil} hileras` : '', f.dh && f.dp ? `Marco ${coma(f.dh)} × ${coma(f.dp)} m` : f.dh ? `${coma(f.dh)} m entre hileras` : '', dens ? `${dens.toLocaleString('es-AR')} pl/ha` : '', f.cond ?? '', f.tplan ?? '', f.pie ? `Pie ${f.pie}` : ''].filter(Boolean)
       return <div key={c.id} className={`dq-fila ${sel === c.id ? 'on' : ''}`}><Fruit esp={f.esp} px={20} />
         <div className="dq-txt"><strong>{etiquetaCuadro(f, cols)} · {ESP[f.esp]?.n ?? 'Sin cultivo'}{f.var ? ` ${f.var}` : ''}</strong>
           <small className="muted">{datos.join(' · ')}</small>{falta.length > 0 && <small className="dq-falta">Falta: {falta.join(', ')}</small>}</div>
-        <button type="button" className={`btn small ${falta.length ? 'primary' : ''}`} onClick={() => onEditar(c.id)} aria-label={`${falta.length ? 'Completar' : 'Editar'} ${etiquetaCuadro(f, cols)}`}>{falta.length ? 'Completar' : 'Editar'}</button></div> })}</div>
+        <span className="dq-acc"><button type="button" className={`btn small ${falta.length ? 'primary' : ''}`} onClick={() => onEditar(c.id)} aria-label={`${falta.length ? 'Completar' : 'Editar'} ${etiquetaCuadro(f, cols)}`}>{falta.length ? 'Completar' : 'Editar'}</button>
+        <button type="button" className="btn small ghost" onClick={() => onHistorial(c.id)} aria-label={`Historial de ${etiquetaCuadro(f, cols)}`}>Historial</button></span></div> })}</div>
   </details>
 }
 

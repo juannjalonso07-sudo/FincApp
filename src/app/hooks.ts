@@ -43,4 +43,4 @@ export function topEsp(cuadros: Row<Cuadro>[], fincaId: string): string | null {
   for (const c of cuadros) if (c.f.finca_id === fincaId && c.f.esp && c.f.estado !== 'vacio') n[c.f.esp] = (n[c.f.esp] ?? 0) + 1
   return Object.keys(n).sort((a, b) => n[b] - n[a])[0] ?? null
 }
-export interface Nav { go(page: string, preset?: { fincaId?: string }): void; preset?: { fincaId?: string } }
+export interface Nav { go(page: string, preset?: { fincaId?: string; cuadroId?: string }): void; preset?: { fincaId?: string; cuadroId?: string } }
