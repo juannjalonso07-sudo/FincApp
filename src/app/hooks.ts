@@ -3,7 +3,7 @@ import { useRecords } from './DataProvider'
 import { useAuth } from './AuthProvider'
 import { can } from '../plans/plans'
 import type { Row } from '../domain/carencia'
-import type { Finca, Cuadro, Producto, Curacion, Cosecha, Riego, Tarea, Precio, Turno, Cuadrilla, Entrega, Fertilizacion, Fertilizante, Monitoreo, Trampa, MovStock } from '../domain/types'
+import type { Finca, Cuadro, Producto, Curacion, Cosecha, Riego, Tarea, Precio, Turno, Cuadrilla, Entrega, Fertilizacion, Fertilizante, Monitoreo, Trampa, MovStock, Servicio, ServicioOk } from '../domain/types'
 import { calcularStock, type StockInsumo } from '../domain/stock'
 
 export function useRows<T>(entity: string): Row<T>[] {
@@ -22,6 +22,12 @@ export const useTareas = () => useRows<Tarea>('tarea')
 export const usePrecios = () => useRows<Precio>('precio')
 export const useTurnos = () => useRows<Turno>('turno')
 export const useCuadrillas = () => useRows<Cuadrilla>('cuadrilla')
+export const useServicios = () => useRows<Servicio>('servicio')
+/** Aprobaciones de labores de terceros, por id de la labor. */
+export function useServiciosOk() {
+  const rows = useRows<ServicioOk>('servicio_ok')
+  return useMemo(() => new Map(rows.filter((r) => r.f.s).map((r) => [r.f.s, r.f])), [rows])
+}
 export const useEntregas = () => useRows<Entrega>('entrega')
 export const useFertilizaciones = () => useRows<Fertilizacion>('fertilizacion')
 export function useFertilizantes() {

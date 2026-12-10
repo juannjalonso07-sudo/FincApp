@@ -220,6 +220,21 @@ describe('operación, cobro y legal (antes migración 0004, hoy en el baseline)'
       { op: 'g3', entity: 'gasto', id, hlc: hl(), del: true }])])).rows[0] as any
     expect(r.r.applied).toEqual(['g1', 'g2', 'g3'])
   })
+  it('labores de terceros: el Encargado carga y corrige el servicio, pero la aprobación (servicio_ok) es solo del Dueño', async () => {
+    const id = uuidv7(), ok = uuidv7()
+    const m = (await asUser(db, MGR, `select sync_push('${org}', $1::jsonb) r`, [JSON.stringify([
+      { op: 's1', entity: 'servicio', id, hlc: hl(), set: { fecha: '2026-12-09', cu: 'x', prov: null, provN: 'Pulverizaciones Pérez', labor: 'pulverizacion', u: 'ha', cant: 4, tarifa: 28000, moneda: 'ARS' } },
+      { op: 's2', entity: 'servicio', id, hlc: hl(), set: { cant: 5 } },
+      { op: 's3', entity: 'servicio_ok', id: ok, hlc: hl(), set: { s: id, estado: 'aprobado', cant: 5, tarifa: 28000, moneda: 'ARS', monto: 140000 } }])])).rows[0] as any
+    expect(m.r.applied).toEqual(['s1', 's2']); expect(m.r.rejected.map((x: any) => x.reason)).toEqual(['role_forbidden'])
+    const o = (await asUser(db, OWNER, `select sync_push('${org}', $1::jsonb) r`, [JSON.stringify([
+      { op: 'o1', entity: 'servicio_ok', id: ok, hlc: hl(), set: { s: id, estado: 'aprobado', cant: 5, tarifa: 28000, moneda: 'ARS', monto: 140000 } }])])).rows[0] as any
+    expect(o.r.applied).toEqual(['o1'])
+    const m2 = (await asUser(db, MGR, `select sync_push('${org}', $1::jsonb) r`, [JSON.stringify([
+      { op: 'x1', entity: 'servicio_ok', id: ok, hlc: hl(), set: { estado: 'pagado' } },
+      { op: 'x2', entity: 'servicio_ok', id: ok, hlc: hl(), del: true }])])).rows[0] as any
+    expect(m2.r.applied).toEqual([]); expect(m2.r.rejected.map((x: any) => x.reason)).toEqual(['role_forbidden', 'role_forbidden'])
+  })
   it('movimientos de stock son un tipo válido y el Encargado carga compras, las corrige y las anula', async () => {
     const id = uuidv7()
     const r = (await asUser(db, MGR, `select sync_push('${org}', $1::jsonb) r`, [JSON.stringify([

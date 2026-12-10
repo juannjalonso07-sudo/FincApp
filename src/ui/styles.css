@@ -540,6 +540,13 @@ li.editando{background:var(--info-soft);border-radius:var(--r-sm)}
 .hc-l1{display:flex;flex-wrap:wrap;gap:6px var(--s2);align-items:center}
 @media (max-width:560px){.hc-ev{grid-template-columns:auto 1fr}.hc-ev>.link{grid-column:2;justify-self:start;min-height:32px}}
 .dq-acc{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+/* Cuadrillas y contratistas: labores de terceros con su estado */
+.cuadrillas .inline select{width:auto;flex:none}
+.labores li.labor{display:grid;gap:6px;padding:var(--s3) 0;border-bottom:1px dashed var(--line)}
+.labores li.labor:last-child{border-bottom:0}
+.labores li.labor .pill2{white-space:nowrap;flex:none}
+.labores li.labor.editando{box-shadow:inset 3px 0 0 var(--accent);padding-left:var(--s3)}
+.labores .acciones{display:flex;flex-wrap:wrap;gap:var(--s3);align-items:center}
 
 /* Stock de insumos: lote en el ítem de la cura y lista del galpón */
 .lote-item { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-top: .25rem }

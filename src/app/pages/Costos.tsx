@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useData } from '../DataProvider'
 import { useConfirm } from '../../ui/Dialog'
-import { useCosechas, useCuadrillas, useCuadros, useCuras, useEntregas, useFertilizaciones, useFertilizantes, useFincas, useProductos, useRiegos, useRows, useVerPlata, type Nav } from '../hooks'
+import { useCosechas, useCuadrillas, useCuadros, useCuras, useEntregas, useFertilizaciones, useFertilizantes, useFincas, useProductos, useRiegos, useRows, useServicios, useServiciosOk, useVerPlata, type Nav } from '../hooks'
 import type { Row } from '../../domain/carencia'
-import { CATS, costosTemporada, enPesos, fmtMonto, fmtPlata, gastoDeForm, porUnidad, temporadasCon, vacio, type FormGasto, type Monto, type ResFinca } from '../../domain/costos'
+import { CATS, CATS_A_MANO, costosTemporada, enPesos, fmtMonto, fmtPlata, gastoDeForm, porUnidad, temporadasCon, vacio, type FormGasto, type Monto, type ResFinca } from '../../domain/costos'
 import { etiquetaCuadro } from '../../domain/cuadros'
 import { fmtDate, temporada, todayISO } from '../../domain/dates'
 import type { CatGasto, Gasto, Moneda } from '../../domain/types'
@@ -20,11 +20,11 @@ const FORM_VACIO = (cu: string): FormGasto => ({ cu, cuadros: [], fecha: todayIS
 export function Costos({ preset }: Nav) {
   const { store } = useData(), ask = useConfirm(), plata = useVerPlata()   // el Encargado carga gastos pero no ve montos ni totales
   const fincas = useFincas(), cuadros = useCuadros(), curas = useCuras(), { rows: prods, map: productos } = useProductos(), ferts = useFertilizaciones(), { rows: fprods, map: fertilizantes } = useFertilizantes()
-  const cosechas = useCosechas(), cuadrillas = useCuadrillas(), riegos = useRiegos(), riegoCfg = useRows<RiegoCfg>('riegocfg'), entregas = useEntregas(), gastos = useRows<Gasto>('gasto')
-  const datos = { fincas, cuadros, curas, productos, ferts, fertilizantes, cosechas, cuadrillas, riegos, riegoCfg, entregas, gastos }
-  const temps = useMemo(() => temporadasCon(datos, todayISO()), [curas, ferts, cosechas, riegos, entregas, gastos])
+  const cosechas = useCosechas(), cuadrillas = useCuadrillas(), riegos = useRiegos(), riegoCfg = useRows<RiegoCfg>('riegocfg'), entregas = useEntregas(), gastos = useRows<Gasto>('gasto'), servicios = useServicios(), serviciosOk = useServiciosOk()
+  const datos = { fincas, cuadros, curas, productos, ferts, fertilizantes, cosechas, cuadrillas, riegos, riegoCfg, entregas, gastos, servicios, serviciosOk }
+  const temps = useMemo(() => temporadasCon(datos, todayISO()), [curas, ferts, cosechas, riegos, entregas, gastos, servicios])
   const [temp, setTemp] = useState(temporada(todayISO()))
-  const res = useMemo(() => costosTemporada(datos, temp), [fincas, cuadros, curas, productos, ferts, fertilizantes, cosechas, cuadrillas, riegos, riegoCfg, entregas, gastos, temp])
+  const res = useMemo(() => costosTemporada(datos, temp), [fincas, cuadros, curas, productos, ferts, fertilizantes, cosechas, cuadrillas, riegos, riegoCfg, entregas, gastos, servicios, serviciosOk, temp])
   const [tcTxt, setTcTxt] = useState(() => localStorage.getItem(CLAVE_TC) ?? ''), tc = num(tcTxt)
   useEffect(() => { if (tc && tc > 0) localStorage.setItem(CLAVE_TC, tcTxt); else if (!tcTxt.trim()) localStorage.removeItem(CLAVE_TC) }, [tcTxt])
   const hayUSD = [res.costo, res.ingreso].some((a) => a.USD)
@@ -60,7 +60,7 @@ export function Costos({ preset }: Nav) {
   const lista = gastos.filter((g) => temporada(g.f.fecha) === temp).sort((a, b) => (a.f.fecha < b.f.fecha ? 1 : a.f.fecha > b.f.fecha ? -1 : 0))
 
   const usados = (ids: string[], rows: Row<{ n: string }>[]) => rows.filter((r) => ids.includes(r.id))
-  const fz = res.faltan, faltaAlgo = fz.productos.length + fz.fertilizantes.length + fz.riegoSinCosto.length + fz.entregasSinPrecio + fz.cosechasSinTarifa + fz.dosisSinCaldo > 0
+  const fz = res.faltan, faltaAlgo = fz.productos.length + fz.fertilizantes.length + fz.riegoSinCosto.length + fz.entregasSinPrecio + fz.cosechasSinTarifa + fz.dosisSinCaldo + fz.serviciosPorAprobar > 0
   const porHa = porUnidad(res.resultado, res.ha), costoKg = porUnidad(res.costo, res.kg)
 
   const formulario = <>
@@ -68,7 +68,7 @@ export function Costos({ preset }: Nav) {
       {editId && <div className="banner info edicion" role="status"><span>Estás corrigiendo un gasto.</span><button className="btn small ghost" onClick={cancelar}>Cancelar corrección</button></div>}
       {!fincas.length ? <Empty>Primero cargá una finca.</Empty> : <>
         <div className="chips">{fincas.map((x) => <button key={x.id} className={`chip ${f.cu === x.id ? 'on' : ''}`} aria-pressed={f.cu === x.id} onClick={() => setF({ ...f, cu: x.id, cuadros: x.id === f.cu ? f.cuadros : [] })}>{x.f.n}</button>)}</div>
-        <Field label="¿En qué fue?"><div className="chips">{(Object.entries(CATS) as [CatGasto, string][]).map(([k, v]) => <button key={k} className={`chip ${f.cat === k ? 'on' : ''}`} aria-pressed={f.cat === k} onClick={() => setF({ ...f, cat: k })}>{v}</button>)}</div></Field>
+        <Field label="¿En qué fue?"><div className="chips">{CATS_A_MANO.map((k) => [k, CATS[k]] as const).map(([k, v]) => <button key={k} className={`chip ${f.cat === k ? 'on' : ''}`} aria-pressed={f.cat === k} onClick={() => setF({ ...f, cat: k })}>{v}</button>)}</div></Field>
         <div className="two"><Field label="Qué fue"><input value={f.desc} maxLength={80} onChange={(e) => setF({ ...f, desc: e.target.value })} placeholder="Gasoil tractor, poda (4 jornales)…" /></Field>
           <Field label="Fecha"><input type="date" max={todayISO()} value={f.fecha} onChange={(e) => setF({ ...f, fecha: e.target.value })} /></Field></div>
         <div className="two"><Field label={!plata && editId ? 'Monto total (vacío = no cambia)' : 'Monto total'}><div className="inline"><select aria-label="Moneda" value={f.moneda} onChange={(e) => setF({ ...f, moneda: e.target.value as Moneda })}><option value="ARS">$ pesos</option><option value="USD">US$ dólares</option></select>
@@ -76,7 +76,7 @@ export function Costos({ preset }: Nav) {
           <Field label="Nota (opcional)"><input value={f.nota} maxLength={200} onChange={(e) => setF({ ...f, nota: e.target.value })} placeholder="N.º de factura, proveedor…" /></Field></div>
         {deFinca.length > 0 && <><h3>¿Para toda la finca o para algunos cuadros?</h3><p className="muted small">Si no elegís cuadros, el gasto se reparte entre todos según sus hectáreas.</p>
           <CuadroPicker key={f.cu} titulo={`Cuadros de ${finca?.f.n ?? ''}`} cuadros={deFinca} cols={finca?.f.cols ?? 1} sel={f.cuadros} onChange={(cuadros) => setF({ ...f, cuadros })} /></>}
-        <p className="muted small">Agroquímicos, fertilizantes, cosecha con cuadrilla y riego ya se calculan solos: cargá acá solo lo que no esté en otra pantalla, para no contarlo dos veces.</p>
+        <p className="muted small">Agroquímicos, fertilizantes, cosecha con cuadrilla, labores de terceros (en Cuadrillas) y riego ya se calculan solos: cargá acá solo lo que no esté en otra pantalla, para no contarlo dos veces.</p>
         {err && <p className="err" role="alert">{err}</p>}{ok && <p className="note ok" role="status">{ok}</p>}
         <button className="btn primary" onClick={() => void guardar()}>{editId ? 'Guardar corrección' : 'Guardar gasto'}</button></>}
     </section>
@@ -112,6 +112,7 @@ export function Costos({ preset }: Nav) {
       {fz.dosisSinCaldo > 0 && <li>{fz.dosisSinCaldo === 1 ? 'Una cura tiene' : `${fz.dosisSinCaldo} ítems de curas tienen`} la dosis en cc/hl o g/hl sin el volumen de caldo: corregila en Curación para poder calcularla.</li>}
       {fz.riegoSinCosto.length > 0 && <li>Costo del agua por m³ en {fz.riegoSinCosto.map(nombre).join(', ')}.</li>}
       {fz.cosechasSinTarifa > 0 && <li>Pago por bin de las cuadrillas ({fz.cosechasSinTarifa} {fz.cosechasSinTarifa === 1 ? 'cosecha' : 'cosechas'}): cargalo en Cuadrillas.</li>}
+      {fz.serviciosPorAprobar > 0 && <li>{fz.serviciosPorAprobar === 1 ? 'Una labor de terceros está' : `${fz.serviciosPorAprobar} labores de terceros están`} por aprobar{vacio(fz.montoPorAprobar) ? '' : ` (${fmtMonto(fz.montoPorAprobar)})`}{fz.serviciosSinTarifa ? `, ${fz.serviciosSinTarifa} sin tarifa` : ''}: no suman hasta que se aprueban. <a href="#/cuadrillas">Ir a Cuadrillas</a>.</li>}
       {fz.entregasSinPrecio > 0 && <li>Precio de {fz.entregasSinPrecio} {fz.entregasSinPrecio === 1 ? 'entrega' : 'entregas'} ({fz.kgSinPrecio.toLocaleString('es-AR')} kg): esos kilos todavía no suman ingresos.</li>}
     </ul></div>}
 
@@ -127,7 +128,7 @@ export function Costos({ preset }: Nav) {
       <h3>Agua de riego</h3><p className="muted small">Lo que te cuesta cada m³ regado (canon de riego, luz o gasoil de la bomba). Se multiplica por los m³ de cada riego.</p>
       {fincas.length ? <ul className="plain">{fincas.map((x) => { const id = derivedId(x.id, 'riegocfg'), c = riegoCfg.find((r) => r.id === id)?.f
         return <li key={x.id} className="between"><span>{x.f.n}</span><Precio valor={c?.costoM3} moneda={c?.m3m} unidad="m³" onSave={(costoM3, m3m) => void store.patch('riegocfg', id, { finca_id: x.id, costoM3, m3m })} /></li> })}</ul> : null}
-      <p className="muted small">La mano de obra de cosecha sale del pago por bin de cada cuadrilla (en Cuadrillas) y los ingresos, del precio por kg de cada entrega (en Entregas).</p>
+      <p className="muted small">La mano de obra de cosecha sale del pago por bin de cada cuadrilla, las labores de terceros (poda, pulverización, raleo…) de lo aprobado en Cuadrillas, y los ingresos, del precio por kg de cada entrega (en Entregas).</p>
     </section>
   </div>
 }

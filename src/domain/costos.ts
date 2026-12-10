@@ -2,14 +2,17 @@ import type { Row } from './carencia'
 import { cuadrosDeCura } from './carencia'
 import { cuadrosDeFert } from './fertilizacion'
 import { temporada } from './dates'
-import type { CatGasto, Cosecha, Cuadrilla, Cuadro, Curacion, Entrega, Fertilizacion, Fertilizante, Finca, Gasto, Moneda, Producto, Riego } from './types'
+import type { CatGasto, Cosecha, Cuadrilla, Cuadro, Curacion, Entrega, Fertilizacion, Fertilizante, Finca, Gasto, Moneda, Producto, Riego, Servicio, ServicioOk } from './types'
 import type { RiegoCfg } from './riego'
+import { estadoDe, montoDe, montoReconocido } from './servicios'
 
 /** Rubros de costo. Agroquímicos, fertilizantes, mano de obra de cosecha y riego también se calculan solos con lo que ya está cargado. */
 export const CATS: Record<CatGasto, string> = {
-  agroquimicos: 'Agroquímicos', fertilizantes: 'Fertilizantes', mano_obra: 'Mano de obra', riego: 'Riego y agua', combustible: 'Combustible',
+  agroquimicos: 'Agroquímicos', fertilizantes: 'Fertilizantes', mano_obra: 'Mano de obra', terceros: 'Labores de terceros', riego: 'Riego y agua', combustible: 'Combustible',
   maquinaria: 'Maquinaria y reparaciones', flete: 'Fletes', servicios: 'Asesoramiento y servicios', impuestos: 'Impuestos y tasas', otros: 'Otros',
 }
+/** Rubros que se calculan solos y no se cargan a mano como gasto (las labores de terceros se cargan en Cuadrillas, con su aprobación). */
+export const CATS_A_MANO = (Object.keys(CATS) as CatGasto[]).filter((k) => k !== 'terceros')
 export const MONEDAS: Moneda[] = ['ARS', 'USD']
 
 /** Plata en una o dos monedas: nunca se suman pesos con dólares sin una cotización. */
@@ -29,6 +32,8 @@ export interface Datos {
   cosechas: Row<Cosecha>[]; cuadrillas: Row<Cuadrilla>[]
   riegos: Row<Riego>[]; riegoCfg: Row<RiegoCfg>[]
   entregas: Row<Entrega>[]; gastos: Row<Gasto>[]
+  /** Labores de terceros y su aprobación (por id de la labor). Opcionales para no romper llamadas viejas. */
+  servicios?: Row<Servicio>[]; serviciosOk?: Map<string, ServicioOk>
 }
 
 export interface ResCuadro { id: string; finca_id: string; ha: number; kg: number; costos: Partial<Record<CatGasto, Monto>>; costo: Monto; ingreso: Monto; resultado: Monto }
@@ -45,8 +50,12 @@ export interface Faltantes {
   riegoSinCosto: string[]                        // fincas con riegos y sin costo por m³
   cosechasSinTarifa: number                      // cosechas con cuadrilla sin pago por bin
   entregasSinPrecio: number; kgSinPrecio: number
+  serviciosPorAprobar: number; montoPorAprobar: Monto   // labores de terceros sin aprobar (no cuentan hasta que el Dueño las aprueba)
+  serviciosSinTarifa: number
 }
-export interface Resultado { temporada: string; fincas: ResFinca[]; costo: Monto; ingreso: Monto; cobrado: Monto; aCobrar: Monto; resultado: Monto; ha: number; kg: number; porCat: Partial<Record<CatGasto, Monto>>; faltan: Faltantes }
+export interface Resultado { temporada: string; fincas: ResFinca[]; costo: Monto; ingreso: Monto; cobrado: Monto; aCobrar: Monto; resultado: Monto; ha: number; kg: number; porCat: Partial<Record<CatGasto, Monto>>; faltan: Faltantes
+  /** Labores de terceros aprobadas que falta pagar, y las ya pagadas. */
+  tercerosAPagar: Monto; tercerosPagado: Monto }
 
 /** Cantidad por hectárea en la unidad del precio (L o kg). cc/hl y g/hl necesitan el caldo (L/ha): por hl → por ha. null = no se puede. */
 export function cantidadPorHa(dosis: number, u: string, caldo?: number | null): number | null {
@@ -57,9 +66,9 @@ export function cantidadPorHa(dosis: number, u: string, caldo?: number | null): 
 }
 
 /** Temporadas (julio–junio) que tienen algo cargado, de la más nueva a la más vieja, siempre con la actual. */
-export function temporadasCon(d: Pick<Datos, 'curas' | 'ferts' | 'cosechas' | 'riegos' | 'entregas' | 'gastos'>, hoy: string): string[] {
+export function temporadasCon(d: Pick<Datos, 'curas' | 'ferts' | 'cosechas' | 'riegos' | 'entregas' | 'gastos' | 'servicios'>, hoy: string): string[] {
   const s = new Set([temporada(hoy)])
-  for (const xs of [d.curas, d.ferts, d.cosechas, d.riegos, d.entregas, d.gastos] as Row<{ fecha: string }>[][]) for (const x of xs) if (x.f.fecha) s.add(temporada(x.f.fecha))
+  for (const xs of [d.curas, d.ferts, d.cosechas, d.riegos, d.entregas, d.gastos, d.servicios ?? []] as Row<{ fecha: string }>[][]) for (const x of xs) if (x.f.fecha) s.add(temporada(x.f.fecha))
   return [...s].sort().reverse()
 }
 
@@ -68,12 +77,14 @@ export function temporadasCon(d: Pick<Datos, 'curas' | 'ferts' | 'cosechas' | 'r
  * - Agroquímicos y fertilizantes: dosis por ha × hectáreas tratadas × precio del producto (el precio de hoy).
  * - Mano de obra de cosecha: bines × pago por bin de la cuadrilla, a los cuadros cosechados.
  * - Riego: m³ × costo por m³ de la finca, repartido por hectárea.
+ * - Labores de terceros: solo las aprobadas o pagadas, por lo aprobado, a los cuadros de la labor (o toda la finca) por hectárea.
  * - Gastos cargados a mano: a los cuadros elegidos o a toda la finca, por hectárea.
  * - Ingresos: kg entregados × precio, repartidos entre los cuadros según los kilos cosechados en cada uno.
  */
 export function costosTemporada(d: Datos, temp: string): Resultado {
   const en = <T extends { fecha: string }>(xs: Row<T>[]) => xs.filter((x) => x.f.fecha && temporada(x.f.fecha) === temp)
-  const faltan: Faltantes = { productos: [], fertilizantes: [], dosisSinCaldo: 0, riegoSinCosto: [], cosechasSinTarifa: 0, entregasSinPrecio: 0, kgSinPrecio: 0 }
+  const faltan: Faltantes = { productos: [], fertilizantes: [], dosisSinCaldo: 0, riegoSinCosto: [], cosechasSinTarifa: 0, entregasSinPrecio: 0, kgSinPrecio: 0, serviciosPorAprobar: 0, montoPorAprobar: {}, serviciosSinTarifa: 0 }
+  const aPagar: Monto = {}, pagado: Monto = {}
   const fin = new Map<string, ResFinca>()
   for (const f of d.fincas) fin.set(f.id, { id: f.id, ha: 0, kg: 0, costos: {}, costo: {}, ingreso: {}, resultado: {}, cobrado: {}, aCobrar: {}, sinRepartir: {}, cuadros: [] })
   const qs = new Map<string, ResCuadro>()
@@ -140,6 +151,17 @@ export function costosTemporada(d: Datos, temp: string): Resultado {
     if (F && det.length) { for (const [id, v] of det) { cargar(qs.get(id)!, 'riego', m, v * k.costoM3); cargarFinca(F, 'riego', m, v * k.costoM3) } }
     else repartir(r.f.cu, x.cuadros, 'riego', m, r.f.m3 * k.costoM3)
   }
+  for (const x of en(d.servicios ?? [])) {
+    const ok = d.serviciosOk?.get(x.id), v = montoReconocido(x.f, ok)
+    if (v == null) {
+      const e = estadoDe(x.f, ok); if (e === 'rechazada') continue
+      faltan.serviciosPorAprobar++; const m = montoDe(x.f); if (m == null) faltan.serviciosSinTarifa++; else sumar(faltan.montoPorAprobar, x.f.moneda, m)
+      continue
+    }
+    const m: Moneda = ok!.moneda === 'USD' ? 'USD' : 'ARS'
+    sumar(ok!.estado === 'pagado' ? pagado : aPagar, m, v)
+    repartir(x.f.cu, x.f.cuadros, 'terceros', m, v)
+  }
   for (const g of en(d.gastos)) if (g.f.monto > 0) repartir(g.f.cu, g.f.cuadros, g.f.cat in CATS ? g.f.cat : 'otros', g.f.moneda === 'USD' ? 'USD' : 'ARS', g.f.monto)
 
   for (const e of en(d.entregas)) {
@@ -152,7 +174,7 @@ export function costosTemporada(d: Datos, temp: string): Resultado {
   }
 
   faltan.productos = [...sinPrecioP]; faltan.fertilizantes = [...sinPrecioF]
-  const tot: Resultado = { temporada: temp, fincas: [], costo: {}, ingreso: {}, cobrado: {}, aCobrar: {}, resultado: {}, ha: 0, kg: 0, porCat: {}, faltan }
+  const tot: Resultado = { temporada: temp, fincas: [], costo: {}, ingreso: {}, cobrado: {}, aCobrar: {}, resultado: {}, ha: 0, kg: 0, porCat: {}, faltan, tercerosAPagar: r2(aPagar), tercerosPagado: r2(pagado) }
   for (const F of fin.values()) {
     for (const q of F.cuadros) { q.resultado = r2(restar(q.ingreso, q.costo)); q.costo = r2(q.costo); q.ingreso = r2(q.ingreso); q.kg = Math.round(q.kg) }
     F.resultado = r2(restar(F.ingreso, F.costo))

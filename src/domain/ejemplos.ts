@@ -2,6 +2,7 @@ import type { Cuadro, Producto } from './types'
 import { addDays } from './dates'
 import { calcularRiego, type RiegoCfg } from './riego'
 import { derivedId } from '../lib/ids'
+import { okId } from './servicios'
 /**
  * PRODUCTOS DE EJEMPLO para empezar. Las carencias son orientativas:
  * el productor DEBE verificarlas en la etiqueta del producto y en la normativa vigente (SENASA / país de destino).
@@ -63,7 +64,11 @@ export function fincaDeEjemplo(hoy: string, id: () => string): Item[] {
   const regados = out.filter((x) => x.entity === 'cuadro' && !x.fields.tipo).map((x) => ({ id: x.id, f: x.fields as unknown as Cuadro }))
   for (const dd of [-10, -6, -2]) { const c = calcularRiego(cfg, regados, 8); if (c.ok) add('riego', { cu: fincaId, fecha: addDays(hoy, dd), horas: 8, cuadros: [], m3: c.r.m3, mm: c.r.mm, m3ha: c.r.m3ha, det: c.r.det, met: c.r.met }) }
   add('gasto', { fecha: addDays(hoy, -20), cu: fincaId, cuadros: [], cat: 'combustible', desc: 'Gasoil del tractor', monto: 180000, moneda: 'ARS' })
-  add('gasto', { fecha: addDays(hoy, -15), cu: fincaId, cuadros: d, cat: 'mano_obra', desc: 'Raleo de duraznos (12 jornales)', monto: 420000, moneda: 'ARS' })
+  // Labores de terceros: un raleo aprobado (suma en Costos) y una pulverización por aprobar.
+  const raleo = { fecha: addDays(hoy, -15), cu: fincaId, cuadros: d, prov: cuadrilla, labor: 'raleo', u: 'jornal', cant: 12, tarifa: 35000, moneda: 'ARS', carg: { n: 'Pedro Gómez' } }
+  const raleoId = add('servicio', raleo)
+  add('servicio_ok', { s: raleoId, estado: 'aprobado', cant: 12, tarifa: 35000, moneda: 'ARS', monto: 420000, apr: { u: 'ejemplo', n: 'Dueño de ejemplo', f: addDays(hoy, -14) }, motivo: '' }, okId(raleoId))
+  add('servicio', { fecha: addDays(hoy, -2), cu: fincaId, cuadros: [], prov: null, provN: 'Pulverizaciones Pérez', labor: 'pulverizacion', u: 'ha', cant: 4, tarifa: 28000, moneda: 'ARS', nota: 'Con su turbo', carg: { n: 'Pedro Gómez' } })
   add('turno', { cu: fincaId, dias: [1, 4], hora: '06:00', horas: 8, resp: 'Pedro Gómez', activo: true })
 
   add('tarea', { t: 'Revisar trampas de grafolita', cu: fincaId, fecha: hoy, hecha: false })

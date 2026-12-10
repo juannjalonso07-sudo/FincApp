@@ -22,6 +22,8 @@ export const CAMPOS_PLATA: Readonly<Record<string, readonly string[]>> = {
   fertilizante: ['pr'],      // precio del fertilizante
   cuadrilla: ['tarifa'],     // pago por bin
   riegocfg: ['costoM3'],     // costo del agua por m³
+  servicio: ['tarifa'],      // labor de terceros: tarifa por unidad
+  servicio_ok: ['tarifa', 'monto'],   // lo aprobado y pagado
 }
 /** Lo que cada rol puede hacer en la interfaz. El servidor lo vuelve a verificar (RLS + sync_push). */
 export const can = {
@@ -35,4 +37,6 @@ export const can = {
    *  pero no ve la plata; el servidor tampoco se la manda (private.ve_plata en la base). Un rol nuevo (p. ej. Contratista)
    *  entra acá y en private.ve_plata, nada más. */
   verPlata: (r: Role) => r === 'owner',
+  /** Aprobar o rechazar labores de terceros y marcarlas pagadas (servicio_ok es owner_only en el servidor). */
+  aprobarServicios: (r: Role) => r === 'owner',
 }
