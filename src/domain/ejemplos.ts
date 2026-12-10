@@ -57,6 +57,13 @@ export function fincaDeEjemplo(hoy: string, id: () => string): Item[] {
   add('cosecha', { cu: fincaId, fecha: addDays(hoy, -6), dest: 'mercado_interno', n: 12, kgBin: 400, carencia: null, cuadrilla, cuadros: c })
   add('cosecha', { cu: fincaId, fecha: addDays(hoy, -1), dest: 'exportacion', n: 8, kgBin: 380, carencia: null, cuadrilla, cuadros: c })
   add('entrega', { fecha: addDays(hoy, -6), cu: fincaId, dest: 'mercado_interno', comprador: 'Mercado Central (puesto 214)', remito: '0001-00004521', bins: 12, kg: 4800, precio: 650, moneda: 'ARS', estado: 'recibida' })
+  // Dos temporadas anteriores (cosecha, venta y gastos grandes) para que Costos tenga con qué comparar entre temporadas.
+  for (const [dd, bins, kgBin, precio, poda, gasoil] of [[-730, 30, 390, 180, 250000, 90000], [-365, 36, 400, 380, 520000, 150000]] as const) {
+    add('cosecha', { cu: fincaId, fecha: addDays(hoy, dd), dest: 'mercado_interno', n: bins, kgBin, carencia: null, cuadrilla, cuadros: [...d, ...c] })
+    add('entrega', { fecha: addDays(hoy, dd + 5), cu: fincaId, dest: 'mercado_interno', comprador: 'Mercado Central (puesto 214)', remito: '', bins, kg: bins * kgBin, precio, moneda: 'ARS', estado: 'liquidada' })
+    add('gasto', { fecha: addDays(hoy, dd - 150), cu: fincaId, cuadros: [], cat: 'mano_obra', desc: 'Poda de invierno', monto: poda, moneda: 'ARS' })
+    add('gasto', { fecha: addDays(hoy, dd - 40), cu: fincaId, cuadros: [], cat: 'combustible', desc: 'Gasoil del tractor', monto: gasoil, moneda: 'ARS' })
+  }
 
   // Riego: goteo con 2 goteros de 4 L/h por planta; la app calcula el agua con las horas.
   const cfg: RiegoCfg = { finca_id: fincaId, met: 'goteo', gpp: 2, qg: 4, costoM3: 45 }

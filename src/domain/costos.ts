@@ -36,7 +36,7 @@ export interface Datos {
   servicios?: Row<Servicio>[]; serviciosOk?: Map<string, ServicioOk>
 }
 
-export interface ResCuadro { id: string; finca_id: string; ha: number; kg: number; costos: Partial<Record<CatGasto, Monto>>; costo: Monto; ingreso: Monto; resultado: Monto }
+export interface ResCuadro { id: string; finca_id: string; ha: number; kg: number; bins: number; costos: Partial<Record<CatGasto, Monto>>; costo: Monto; ingreso: Monto; resultado: Monto }
 export interface ResFinca extends Omit<ResCuadro, 'finca_id'> {
   cobrado: Monto; aCobrar: Monto
   /** Costos que no se pudieron repartir porque la finca no tiene cuadros (o ninguno tiene hectáreas). */
@@ -53,7 +53,7 @@ export interface Faltantes {
   serviciosPorAprobar: number; montoPorAprobar: Monto   // labores de terceros sin aprobar (no cuentan hasta que el Dueño las aprueba)
   serviciosSinTarifa: number
 }
-export interface Resultado { temporada: string; fincas: ResFinca[]; costo: Monto; ingreso: Monto; cobrado: Monto; aCobrar: Monto; resultado: Monto; ha: number; kg: number; porCat: Partial<Record<CatGasto, Monto>>; faltan: Faltantes
+export interface Resultado { temporada: string; fincas: ResFinca[]; costo: Monto; ingreso: Monto; cobrado: Monto; aCobrar: Monto; resultado: Monto; ha: number; kg: number; bins: number; porCat: Partial<Record<CatGasto, Monto>>; faltan: Faltantes
   /** Labores de terceros aprobadas que falta pagar, y las ya pagadas. */
   tercerosAPagar: Monto; tercerosPagado: Monto }
 
@@ -86,12 +86,12 @@ export function costosTemporada(d: Datos, temp: string): Resultado {
   const faltan: Faltantes = { productos: [], fertilizantes: [], dosisSinCaldo: 0, riegoSinCosto: [], cosechasSinTarifa: 0, entregasSinPrecio: 0, kgSinPrecio: 0, serviciosPorAprobar: 0, montoPorAprobar: {}, serviciosSinTarifa: 0 }
   const aPagar: Monto = {}, pagado: Monto = {}
   const fin = new Map<string, ResFinca>()
-  for (const f of d.fincas) fin.set(f.id, { id: f.id, ha: 0, kg: 0, costos: {}, costo: {}, ingreso: {}, resultado: {}, cobrado: {}, aCobrar: {}, sinRepartir: {}, cuadros: [] })
+  for (const f of d.fincas) fin.set(f.id, { id: f.id, ha: 0, kg: 0, bins: 0, costos: {}, costo: {}, ingreso: {}, resultado: {}, cobrado: {}, aCobrar: {}, sinRepartir: {}, cuadros: [] })
   const qs = new Map<string, ResCuadro>()
   for (const c of d.cuadros) {
     if (c.f.tipo) continue
     const F = fin.get(c.f.finca_id); if (!F) continue
-    const q: ResCuadro = { id: c.id, finca_id: c.f.finca_id, ha: Number(c.f.ha) || 0, kg: 0, costos: {}, costo: {}, ingreso: {}, resultado: {} }
+    const q: ResCuadro = { id: c.id, finca_id: c.f.finca_id, ha: Number(c.f.ha) || 0, kg: 0, bins: 0, costos: {}, costo: {}, ingreso: {}, resultado: {} }
     qs.set(c.id, q); F.cuadros.push(q); F.ha += q.ha
   }
   const haFinca = (F: ResFinca) => F.ha > 0 ? F.ha : (Number(d.fincas.find((x) => x.id === F.id)?.f.ha) || 0)
@@ -137,9 +137,9 @@ export function costosTemporada(d: Datos, temp: string): Resultado {
   const cos = en(d.cosechas)
   for (const c of cos) {
     const kg = c.f.n * c.f.kgBin, F = fin.get(c.f.cu); if (!F) continue
-    F.kg += kg
+    F.kg += kg; F.bins += c.f.n
     const qs2 = destino(F, c.f.cuadros), ha = qs2.reduce((s, q) => s + q.ha, 0)
-    for (const q of qs2) q.kg += kg * (ha > 0 ? q.ha / ha : 1 / qs2.length)
+    for (const q of qs2) { const p = ha > 0 ? q.ha / ha : 1 / qs2.length; q.kg += kg * p; q.bins += c.f.n * p }
     if (c.f.cuadrilla) { const t = tarifa.get(c.f.cuadrilla); if (t && t > 0) repartir(c.f.cu, c.f.cuadros, 'mano_obra', 'ARS', c.f.n * t); else faltan.cosechasSinTarifa++ }
   }
   const cfg = new Map(d.riegoCfg.map((r) => [r.f.finca_id, r.f]))
@@ -174,13 +174,13 @@ export function costosTemporada(d: Datos, temp: string): Resultado {
   }
 
   faltan.productos = [...sinPrecioP]; faltan.fertilizantes = [...sinPrecioF]
-  const tot: Resultado = { temporada: temp, fincas: [], costo: {}, ingreso: {}, cobrado: {}, aCobrar: {}, resultado: {}, ha: 0, kg: 0, porCat: {}, faltan, tercerosAPagar: r2(aPagar), tercerosPagado: r2(pagado) }
+  const tot: Resultado = { temporada: temp, fincas: [], costo: {}, ingreso: {}, cobrado: {}, aCobrar: {}, resultado: {}, ha: 0, kg: 0, bins: 0, porCat: {}, faltan, tercerosAPagar: r2(aPagar), tercerosPagado: r2(pagado) }
   for (const F of fin.values()) {
-    for (const q of F.cuadros) { q.resultado = r2(restar(q.ingreso, q.costo)); q.costo = r2(q.costo); q.ingreso = r2(q.ingreso); q.kg = Math.round(q.kg) }
+    for (const q of F.cuadros) { q.resultado = r2(restar(q.ingreso, q.costo)); q.costo = r2(q.costo); q.ingreso = r2(q.ingreso); q.kg = Math.round(q.kg); q.bins = Math.round(q.bins * 10) / 10 }
     F.resultado = r2(restar(F.ingreso, F.costo))
     juntar(tot.costo, F.costo); juntar(tot.ingreso, F.ingreso); juntar(tot.cobrado, F.cobrado); juntar(tot.aCobrar, F.aCobrar)
     for (const [k, v] of Object.entries(F.costos) as [CatGasto, Monto][]) juntar((tot.porCat[k] ??= {}), v)
-    tot.ha += haFinca(F); tot.kg += F.kg
+    tot.ha += haFinca(F); tot.kg += F.kg; tot.bins += F.bins
     F.costo = r2(F.costo); F.ingreso = r2(F.ingreso)
     tot.fincas.push(F)
   }
@@ -190,6 +190,30 @@ export function costosTemporada(d: Datos, temp: string): Resultado {
 
 /** Por hectárea y por kilo (null si no hay hectáreas o kilos). */
 export const porUnidad = (a: Monto, n: number): Monto | null => { if (!(n > 0)) return null; const o: Monto = {}; for (const m of MONEDAS) if (a[m] != null) o[m] = a[m]! / n; return o }
+
+/** Una temporada para comparar: lo de toda la empresa, una finca o un cuadro. */
+export interface PuntoTemp { temporada: string; ha: number; kg: number; bins: number; costo: Monto; ingreso: Monto; porCat: Partial<Record<CatGasto, Monto>> }
+/**
+ * Costos, ingresos y cosecha de varias temporadas, de la más vieja a la más nueva, para graficar por hectárea.
+ * Sin finca: todo junto. Con finca y sin cuadro: la finca (si no tiene cuadros con ha, usa las ha de la finca). Con cuadro: ese cuadro.
+ * Las hectáreas son las de hoy: si el cuadro cambió de superficie, el por ha de temporadas viejas usa la superficie actual.
+ */
+export function historicoTemporadas(d: Datos, temps: string[], sel: { finca?: string | null; cuadro?: string | null } = {}): PuntoTemp[] {
+  return [...temps].sort().map((t) => {
+    const r = costosTemporada(d, t)
+    if (!sel.finca) return { temporada: t, ha: r.ha, kg: r.kg, bins: r.bins, costo: r.costo, ingreso: r.ingreso, porCat: r.porCat }
+    const F = r.fincas.find((x) => x.id === sel.finca)
+    if (!F) return { temporada: t, ha: 0, kg: 0, bins: 0, costo: {}, ingreso: {}, porCat: {} }
+    if (sel.cuadro) { const q = F.cuadros.find((x) => x.id === sel.cuadro); return q ? { temporada: t, ha: q.ha, kg: q.kg, bins: q.bins, costo: q.costo, ingreso: q.ingreso, porCat: q.costos } : { temporada: t, ha: 0, kg: 0, bins: 0, costo: {}, ingreso: {}, porCat: {} } }
+    return { temporada: t, ha: F.ha > 0 ? F.ha : (Number(d.fincas.find((x) => x.id === F.id)?.f.ha) || 0), kg: F.kg, bins: F.bins, costo: F.costo, ingreso: F.ingreso, porCat: F.costos }
+  })
+}
+/** Un monto en una sola moneda: en pesos (los dólares × cotización) o en dólares (los pesos ÷ cotización). null si hace falta la cotización y no está. */
+export function enMoneda(a: Monto, m: Moneda, tc?: number | null): number | null {
+  const ok = !!(tc && tc > 0)
+  if (m === 'ARS') return a.USD && !ok ? null : (a.ARS ?? 0) + (a.USD ?? 0) * (ok ? tc! : 0)
+  return a.ARS && !ok ? null : (a.USD ?? 0) + (a.ARS ?? 0) / (ok ? tc! : 1)
+}
 
 export interface FormGasto { cu: string; cuadros: string[]; fecha: string; cat: CatGasto | ''; desc: string; monto: string; moneda: Moneda; nota: string }
 /** Del formulario al gasto guardado, o el error para mostrar. */
