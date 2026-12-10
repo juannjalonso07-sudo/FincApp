@@ -118,7 +118,7 @@ export function Cuadrillas() {
     <div className="tiles">
       <div className={`tile ${nAprobar ? 'warn' : ''}`}><b>{nAprobar}</b><span>{nAprobar === 1 ? 'labor por aprobar' : 'labores por aprobar'}</span><small>{verPlata && nAprobar ? fmtMonto(sum('montoPorAprobar'), 'Sin tarifa') : 'De terceros, en la temporada'}</small></div>
       {verPlata && <div className="tile"><b>{fmtMonto(sum('aPagar'), '$ 0')}</b><span>aprobado, a pagar</span><small>Pagado: {fmtMonto(sum('pagado'), '$ 0')}</small></div>}
-      <div className="tile"><b>{res.reduce((s, r) => s + r.bins, 0)}</b><span>bines cosechados</span><small>{verPlata && totalBins ? `${ars(totalBins)} por bin (estimado)` : 'Por todas las cuadrillas'}</small></div>
+      <div className="tile"><b>{res.reduce((s, r) => s + r.bins, 0)}</b><span>bines cosechados</span><small>{verPlata && totalBins ? `Bines × pago por bin: ${ars(totalBins)}` : 'Por todas las cuadrillas'}</small></div>
     </div>
 
     <section className="card"><div className="between"><h2>Labores de {temp}</h2></div>

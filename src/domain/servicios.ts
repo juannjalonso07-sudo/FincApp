@@ -27,7 +27,8 @@ export const okId = (servicioId: string) => derivedId(servicioId, 'ok')
 export type Estado = 'pendiente' | 'cambiada' | 'aprobada' | 'rechazada' | 'pagada'
 export const ESTADOS: Record<Estado, string> = { pendiente: 'Por aprobar', cambiada: 'Corregida: volver a aprobar', aprobada: 'Aprobada, a pagar', rechazada: 'Rechazada', pagada: 'Pagada' }
 
-const igual = (s: Servicio, ok: ServicioOk) => ok.cant === s.cant && ok.tarifa === s.tarifa && ok.moneda === s.moneda
+// Quien no ve la plata no recibe la tarifa de la aprobación (campos_plata): ahí solo se compara cantidad y moneda.
+const igual = (s: Servicio, ok: ServicioOk) => ok.cant === s.cant && (ok.tarifa == null || ok.tarifa === s.tarifa) && ok.moneda === s.moneda
 export function estadoDe(s: Servicio, ok: ServicioOk | null | undefined): Estado {
   if (!ok?.estado) return 'pendiente'
   if (ok.estado === 'pagado') return 'pagada'   // lo pagado, pagado está: cuenta lo que se pagó aunque después se corrija la labor

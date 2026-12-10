@@ -30,6 +30,8 @@ describe('labores de terceros', () => {
     const pag: ServicioOk = { ...ok, estado: 'pagado', pag: yo }
     expect(estadoDe({ ...s, cant: 5 }, pag)).toBe('pagada'); expect(montoReconocido({ ...s, cant: 5 }, pag)).toBe(112000)
     expect(estadoDe(s, { ...ok, estado: null })).toBe('pendiente')
+    const { tarifa: _t, monto: _m, ...sinPlata } = ok   // como le llega al Encargado
+    expect(estadoDe(s, sinPlata as ServicioOk)).toBe('aprobada'); expect(estadoDe({ ...s, cant: 5 }, sinPlata as ServicioOk)).toBe('cambiada')
     const r = rechazar('id1', s, yo, ' no se hizo ')
     expect(estadoDe(s, r)).toBe('rechazada'); expect(r.motivo).toBe('no se hizo'); expect(montoReconocido(s, r)).toBeNull()
     expect(aprobar('id1', S({ tarifa: null }), yo)).toBeNull()
