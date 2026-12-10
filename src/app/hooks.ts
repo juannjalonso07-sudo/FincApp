@@ -1,5 +1,7 @@
 import { useMemo } from 'react'
 import { useRecords } from './DataProvider'
+import { useAuth } from './AuthProvider'
+import { can } from '../plans/plans'
 import type { Row } from '../domain/carencia'
 import type { Finca, Cuadro, Producto, Curacion, Cosecha, Riego, Tarea, Precio, Turno, Cuadrilla, Entrega, Fertilizacion, Fertilizante, Monitoreo, Trampa, MovStock } from '../domain/types'
 import { calcularStock, type StockInsumo } from '../domain/stock'
@@ -53,3 +55,6 @@ export function topEsp(cuadros: Row<Cuadro>[], fincaId: string): string | null {
   return Object.keys(n).sort((a, b) => n[b] - n[a])[0] ?? null
 }
 export interface Nav { go(page: string, preset?: { fincaId?: string }): void; preset?: { fincaId?: string } }
+
+/** ¿El usuario puede ver montos en esta empresa? (El Encargado no: carga gastos y entregas, pero no ve la plata.) */
+export function useVerPlata() { const o = useAuth().org; return !!o && can.verPlata(o.role) }
