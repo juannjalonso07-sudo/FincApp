@@ -56,10 +56,10 @@ export const unidadesTexto = (u: Unidades) => `N ${fmt(u.N)} · P₂O₅ ${fmt(u
 const fmt = (x: number) => x.toLocaleString('es-AR', { maximumFractionDigits: 1 })
 
 /** Ítems a guardar: la dosis como número y la copia del grado (los ya guardados conservan la suya). */
-export function itemsDeFert(items: { p: string; dosis: string; g?: ItemFert['g'] }[], map: Record<string, Fertilizante>): ItemFert[] {
+export function itemsDeFert(items: { p: string; dosis: string; g?: ItemFert['g']; lote?: ItemFert['lote'] }[], map: Record<string, Fertilizante>): ItemFert[] {
   return items.map((i) => {
     const f = map[i.p], g = i.g ?? (f ? { n: f.n, N: f.N, P: f.P, K: f.K, u: f.u, ...(f.u === 'L/ha' ? { dens: f.dens ?? null } : {}) } : undefined)
-    return { p: i.p, dosis: numero(i.dosis) ?? 0, ...(g ? { g } : {}) }
+    return { p: i.p, dosis: numero(i.dosis) ?? 0, ...(i.lote ? { lote: i.lote } : {}), ...(g ? { g } : {}) }
   })
 }
 
