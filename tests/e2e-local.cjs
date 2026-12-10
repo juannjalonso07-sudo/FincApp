@@ -3,7 +3,7 @@ const { chromium } = require(process.env.PW ?? '/opt/npm-tools/node_modules/play
 let bad = 0; const ok = (n, c) => { console.log((c ? 'ok   ' : 'FAIL ') + n); if (!c) bad++ }
 const SHOTS = process.env.SHOTS
 ;(async () => {
-  const b = await chromium.launch(); const ctx = await b.newContext({ viewport: { width: 1280, height: 820 } }); const p = await ctx.newPage()
+  const b = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {}); const ctx = await b.newContext({ viewport: { width: 1280, height: 820 } }); const p = await ctx.newPage()
   const errs = []; p.on('pageerror', (e) => errs.push(e.message)); p.on('dialog', (d) => { errs.push('dialogo nativo: ' + d.message()); d.dismiss() })
   await ctx.route(/tiles\.maps\.eox\.at|arcgis|api\.met\.no|wikipedia/, (r) => r.abort())
   const nav = async (t) => { await p.click(`.side .nav:has-text("${t}")`); await p.waitForTimeout(250) }

@@ -59,14 +59,14 @@ export function cuadrosEnCarencia(fincaId: string, dest: Dest, cuadroIds: string
 }
 
 /** Ítem de cura tal como se edita en pantalla: la dosis es texto (puede venir con coma). */
-export interface ItemEnEdicion { p: string; dosis: string; plaga: string; car?: ItemCura['car'] }
+export interface ItemEnEdicion { p: string; dosis: string; plaga: string; car?: ItemCura['car']; lote?: ItemCura['lote'] }
 
 /** Arma los ítems a guardar. Un ítem que ya estaba en la cura conserva su copia de carencia (`car`, la de la etiqueta al aplicar);
  *  uno nuevo, o uno al que se le cambió el producto, la toma del producto como está ahora. */
 export function itemsDeCura(items: ItemEnEdicion[], prods: Record<string, Producto>): ItemCura[] {
   return items.map((i) => {
     const p = prods[i.p], car = i.car ?? (p ? { n: p.n, c: p.c, e: p.e } : undefined)
-    return { p: i.p, dosis: Number(i.dosis.replace(',', '.')), ...(i.plaga.trim() ? { plaga: i.plaga.trim() } : {}), ...(car ? { car } : {}) }
+    return { p: i.p, dosis: Number(i.dosis.replace(',', '.')), ...(i.plaga.trim() ? { plaga: i.plaga.trim() } : {}), ...(car ? { car } : {}), ...(i.lote ? { lote: i.lote } : {}) }
   })
 }
 

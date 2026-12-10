@@ -21,10 +21,12 @@ export interface Cuadro { finca_id: string; i: number; j: number; w?: number; h?
 /** Producto fitosanitario del propio productor. La carencia sale de la ETIQUETA del producto. */
 /** `plaga`: para qué se usa normalmente (se propone al cargar la cura). `foto`: foto del envase o la etiqueta, achicada, como `data:image/jpeg;base64,…`; sin foto se muestra una imagen predeterminada. */
 /** `pr`: precio por litro o kilo del envase (para Costos; null = sin cargar), en la moneda `prm` (pesos si no está). */
-export interface Producto { n: string; t: string; c: number; e: number; d: number; u: string; pr: number | null; prm?: Moneda; plaga?: string; foto?: string }   // c: días carencia mercado interno · e: exportación
+/** `senasa`: número de inscripción en el Registro Nacional de Terapéutica Vegetal de SENASA (está en la etiqueta; lo pide la auditoría). */
+export interface Producto { n: string; t: string; c: number; e: number; d: number; u: string; pr: number | null; prm?: Moneda; plaga?: string; foto?: string; senasa?: string }   // c: días carencia mercado interno · e: exportación
 /** `car`: copia de la carencia del producto al momento de cargar la cura. Si después se edita o borra el producto, la cura no cambia. */
 /** `plaga`: plaga o enfermedad a la que apuntó esta aplicación (opcional; las curas viejas no la tienen). */
-export interface ItemCura { p: string; dosis: number; plaga?: string; car?: { n: string; c: number; e: number } }
+/** `lote`: de qué compra (lote del envase y vencimiento) salió el producto; se toma solo del stock al cargar la cura. Las curas viejas no lo tienen. */
+export interface ItemCura { p: string; dosis: number; plaga?: string; car?: { n: string; c: number; e: number }; lote?: LoteUsado }
 /** `cuadros`: por finca, los cuadros donde se aplicó. Si una finca no figura (o su lista está vacía), se curó la finca entera. Las curas viejas no lo tienen. */
 /** Condiciones del tiempo al aplicar (GlobalG.A.P. las pide por la deriva). `viento` en km/h; `dir`: de dónde viene (N, NE…); `temp` en °C; `hum`: humedad relativa en %; `cielo`: soleado, nublado… */
 export interface ClimaCura { viento?: number; dir?: string; temp?: number; hum?: number; cielo?: string }
@@ -59,7 +61,7 @@ export interface Entrega { fecha: string; cu: string; dest: Dest; comprador: str
 /** `pr`: precio por kg (o por litro si `u` es L/ha) para Costos, en la moneda `prm` (pesos si no está). */
 export interface Fertilizante { n: string; t: string; N: number; P: number; K: number; otros?: string; d: number; u: 'kg/ha' | 'L/ha'; dens?: number | null; foto?: string; pr?: number | null; prm?: Moneda }
 /** `g`: copia del grado del fertilizante al momento de cargar (si después se edita o borra el fertilizante, el registro no cambia). */
-export interface ItemFert { p: string; dosis: number; g?: { n: string; N: number; P: number; K: number; u: 'kg/ha' | 'L/ha'; dens?: number | null } }
+export interface ItemFert { p: string; dosis: number; lote?: LoteUsado; g?: { n: string; N: number; P: number; K: number; u: 'kg/ha' | 'L/ha'; dens?: number | null } }
 export type MetodoFert = 'fertirriego' | 'suelo' | 'foliar'
 /** Fertilización: como la cura (fincas `cu` y, por finca, `cuadros` elegidos), con el método, quién aplicó, el equipo y quién la indicó.
  *  `apl`, `maq`, `resp`, `hora`: opcionales; al corregir se mandan vacíos los que se borraron. */
@@ -81,3 +83,11 @@ export interface ObsPlaga { plaga: string; pn?: string; org: OrganoObs; rev: num
 export interface FenFinca { esp: string; est: string; et: string; cuadros?: string[] }
 /** Monitoreo: una recorrida por una finca (`cu`). Puede tener lecturas de trampas, observaciones en planta y estado fenológico. */
 export interface Monitoreo { fecha: string; cu: string; lect?: LecturaTrampa[]; obs?: ObsPlaga[]; fen?: FenFinca[]; quien?: string; nota: string }
+
+/** Movimiento del galpón: una compra (entra con su lote y vencimiento) o un ajuste (diferencia al contar lo que hay, rotura, devolución).
+ *  Las salidas NO se cargan: se calculan solas con las curas y fertilizaciones guardadas (si se corrige o anula una cura, el stock se corrige solo).
+ *  `clase`: agroquímico (`producto`) o `fertilizante`; `p`: su id. `cant`: litros o kilos (en un ajuste puede ser negativa).
+ *  `lote`, `vto`: del envase. `m`: en un ajuste, la compra (lote) que se corrige. `prov`: proveedor. `doc`: remito o factura del proveedor. */
+export interface MovStock { fecha: string; tipo: 'compra' | 'ajuste'; clase: 'producto' | 'fertilizante'; p: string; cant: number; lote?: string; vto?: string; m?: string; prov?: string; doc?: string; nota?: string }
+/** Copia del lote en el ítem de la cura: `m` id de la compra, `l` lote, `vto` vencimiento. */
+export interface LoteUsado { m: string; l: string; vto?: string }

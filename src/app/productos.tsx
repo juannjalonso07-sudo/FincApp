@@ -62,29 +62,34 @@ export function ElegirFoto({ foto, nombre, onChange, def }: { foto?: string; nom
   </div>
 }
 
-const VACIO = { n: '', t: '', plaga: '', c: '', e: '', d: '', u: 'L/ha', foto: undefined as string | undefined }
+const VACIO = { n: '', t: '', plaga: '', senasa: '', c: '', e: '', d: '', u: 'L/ha', foto: undefined as string | undefined }
+const formDe = (p: Producto) => ({ n: p.n, t: p.t ?? '', plaga: p.plaga ?? '', senasa: p.senasa ?? '', c: String(p.c ?? ''), e: String(p.e ?? ''), d: String(p.d ?? '').replace('.', ','), u: p.u, foto: p.foto })
 
-/** Formulario para cargar un producto propio. Se guarda primero en el equipo (anda sin señal) y se sincroniza después. */
-export function ProductoForm({ onSaved, onCancel, boton = 'Agregar' }: { onSaved?(id: string, p: Producto): void; onCancel?(): void; boton?: string }) {
-  const { store } = useData(), [f, setF] = useState(VACIO), [err, setErr] = useState<string | null>(null), saving = useRef(false)
+/** Formulario para cargar un producto propio, o corregirlo (`editar`). Se guarda primero en el equipo (anda sin señal) y se sincroniza después.
+ *  Al corregir no se toca el precio, y las curas ya guardadas no cambian (guardan su copia de la carencia). */
+export function ProductoForm({ onSaved, onCancel, boton = 'Agregar', editar }: { onSaved?(id: string, p: Producto): void; onCancel?(): void; boton?: string; editar?: { id: string; p: Producto } }) {
+  const { store } = useData(), [f, setF] = useState(editar ? formDe(editar.p) : VACIO), [err, setErr] = useState<string | null>(null), saving = useRef(false)
   async function add() {
     if (saving.current) return
-    const p: Partial<Producto> = { n: f.n.trim(), t: f.t.trim(), c: f.c === '' ? undefined : Number(f.c), e: f.e === '' ? undefined : Number(f.e), d: Number(f.d.replace(',', '.')), u: f.u, pr: null,
-      ...(f.plaga.trim() ? { plaga: f.plaga.trim() } : {}), ...(f.foto ? { foto: f.foto } : {}) }
+    const p: Partial<Producto> = { n: f.n.trim(), t: f.t.trim(), c: f.c === '' ? undefined : Number(f.c), e: f.e === '' ? undefined : Number(f.e), d: Number(f.d.replace(',', '.')), u: f.u, ...(editar ? {} : { pr: null }),
+      ...(f.plaga.trim() ? { plaga: f.plaga.trim() } : {}), ...(f.senasa.trim() ? { senasa: f.senasa.trim().replace(/\s+/g, ' ') } : {}), ...(f.foto ? { foto: f.foto } : {}) }
     const m = validarProducto(p); if (m) return setErr(m)
+    // Al corregir, lo que se borró se manda vacío (un patch no puede sacar un campo).
+    const guardar = editar ? { plaga: '', senasa: '', foto: '', ...p } : p
     setErr(null); saving.current = true
-    try { const id = uuidv7(); await store.patch('producto', id, p as Record<string, unknown>); setF(VACIO); onSaved?.(id, p as Producto) } finally { saving.current = false }
+    try { const id = editar?.id ?? uuidv7(); await store.patch('producto', id, guardar as Record<string, unknown>); if (!editar) setF(VACIO); onSaved?.(id, p as Producto) } finally { saving.current = false }
   }
   return <div className="prod-form">
     <ElegirFoto foto={f.foto} nombre={f.n} onChange={(foto) => setF({ ...f, foto })} />
     <div className="two"><Field label="Nombre del producto"><input value={f.n} onChange={(e) => setF({ ...f, n: e.target.value })} maxLength={80} /></Field>
       <Field label="Tipo o principio activo"><input value={f.t} onChange={(e) => setF({ ...f, t: e.target.value })} placeholder="Fungicida, Spinosad…" maxLength={80} /></Field>
       <Field label="Para qué plaga o enfermedad"><input value={f.plaga} onChange={(e) => setF({ ...f, plaga: e.target.value })} placeholder="Carpocapsa, oídio…" maxLength={80} /></Field>
+      <Field label="N° de inscripción SENASA (opcional)"><input value={f.senasa} onChange={(e) => setF({ ...f, senasa: e.target.value })} placeholder="Está en la etiqueta. Ej.: 33.456" maxLength={30} /></Field>
       <Field label="Dosis habitual por ha"><input inputMode="decimal" value={f.d} onChange={(e) => setF({ ...f, d: e.target.value })} /></Field>
       <Field label="Unidad"><select value={f.u} onChange={(e) => setF({ ...f, u: e.target.value })}><option>L/ha</option><option>kg/ha</option><option>cc/hl</option><option>g/hl</option></select></Field>
       <Field label="Carencia mercado interno (días)"><input inputMode="numeric" value={f.c} onChange={(e) => setF({ ...f, c: e.target.value })} /></Field>
       <Field label="Carencia exportación (días)"><input inputMode="numeric" value={f.e} onChange={(e) => setF({ ...f, e: e.target.value })} /></Field></div>
-    <p className="muted small">Los días de carencia salen de la etiqueta del producto.</p>
+    <p className="muted small">Los días de carencia y el número de SENASA salen de la etiqueta del producto. El número lo pide la auditoría (GlobalG.A.P.).</p>
     {err && <p className="err" role="alert">{err}</p>}
     <div className="quick"><button className="btn small primary" onClick={() => void add()}>{boton}</button>{onCancel && <button className="btn small ghost" onClick={onCancel}>Cancelar</button>}</div>
   </div>

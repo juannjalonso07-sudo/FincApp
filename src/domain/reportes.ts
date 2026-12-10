@@ -24,12 +24,12 @@ export function cuaderno(o: { temp: string; plata?: boolean; fincaId?: string; f
   }
   const enT = (d: string) => temporada(d) === o.temp, deF = (id: string) => !o.fincaId || id === o.fincaId, ord = <T extends { f: { fecha: string } }>(a: T, b: T) => (a.f.fecha < b.f.fecha ? -1 : 1)
   // Columnas del registro de aplicaciones de las BPA obligatorias (SENASA) y de GlobalG.A.P.: quién aplicó, con qué máquina, cuánto caldo, el clima y quién la indicó.
-  const curas: Tabla = { titulo: 'Aplicaciones fitosanitarias', cols: ['Fecha', 'Hora', 'Finca', 'Cuadros', 'Ha tratadas', 'Producto', 'Principio activo', 'Plaga', 'Dosis', 'Caldo (L/ha)', 'Caldo total (L)', 'Máquina', 'Aplicador', 'Clima', 'Responsable técnico', 'Receta', 'Carencia (días)', 'Libre desde', 'Nota'], filas: [] }
+  const curas: Tabla = { titulo: 'Aplicaciones fitosanitarias', cols: ['Fecha', 'Hora', 'Finca', 'Cuadros', 'Ha tratadas', 'Producto', 'Principio activo', 'N° SENASA', 'Lote', 'Vencimiento del lote', 'Plaga', 'Dosis', 'Caldo (L/ha)', 'Caldo total (L)', 'Máquina', 'Aplicador', 'Clima', 'Responsable técnico', 'Receta', 'Carencia (días)', 'Libre desde', 'Nota'], filas: [] }
   for (const c of o.curas.filter((c) => enT(c.f.fecha)).sort(ord)) for (const cu of c.f.cu.filter(deF)) {
     const ha0 = haTratadas(c.f, cu, o.fincas, o.cuadros ?? []), ha = ha0 === undefined ? undefined : Math.round(ha0 * 100) / 100, caldo = c.f.caldo ?? undefined, total = caldo !== undefined && ha !== undefined ? Math.round(caldo * ha) : ''
     for (const it of c.f.items) {
       const p = o.prods[it.p], car = it.car ?? p; const d = car ? diasCarencia(car, dest(cu)) : 0
-      curas.filas.push([dmy(c.f.fecha), c.f.hora ?? '', fn(cu), qs(cu, cuadrosDeCura(c.f, cu)), ha ?? '', car?.n ?? p?.n ?? '—', p?.t ?? '', it.plaga ?? '', `${it.dosis} ${p?.u ?? ''}`.trim(), caldo ?? '', total, c.f.maq ?? '', c.f.apl ?? '', climaTexto(c.f.clima), c.f.resp ?? '', c.f.receta ?? '', d, dmy(addDays(c.f.fecha, d)), c.f.nota ?? ''])
+      curas.filas.push([dmy(c.f.fecha), c.f.hora ?? '', fn(cu), qs(cu, cuadrosDeCura(c.f, cu)), ha ?? '', car?.n ?? p?.n ?? '—', p?.t ?? '', p?.senasa ?? '', it.lote?.l ?? '', it.lote?.vto ? dmy(it.lote.vto) : '', it.plaga ?? '', `${it.dosis} ${p?.u ?? ''}`.trim(), caldo ?? '', total, c.f.maq ?? '', c.f.apl ?? '', climaTexto(c.f.clima), c.f.resp ?? '', c.f.receta ?? '', d, dmy(addDays(c.f.fecha, d)), c.f.nota ?? ''])
     }
   }
   // Fertilizaciones: qué, cuánto y cómo, con las unidades de N, P₂O₅ y K₂O por hectárea que salen del grado de la etiqueta.
