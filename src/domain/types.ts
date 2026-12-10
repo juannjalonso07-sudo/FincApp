@@ -65,9 +65,22 @@ export type MetodoFert = 'fertirriego' | 'suelo' | 'foliar'
  *  `apl`, `maq`, `resp`, `hora`: opcionales; al corregir se mandan vacíos los que se borraron. */
 export interface Fertilizacion { fecha: string; cu: string[]; items: ItemFert[]; met: MetodoFert; nota: string; cuadros?: Record<string, string[]>; hora?: string; apl?: string; maq?: string; resp?: string }
 
-export type CatGasto = 'agroquimicos' | 'fertilizantes' | 'mano_obra' | 'riego' | 'combustible' | 'maquinaria' | 'flete' | 'servicios' | 'impuestos' | 'otros'
+export type CatGasto = 'agroquimicos' | 'fertilizantes' | 'mano_obra' | 'terceros' | 'riego' | 'combustible' | 'maquinaria' | 'flete' | 'servicios' | 'impuestos' | 'otros'
 /** Gasto cargado a mano. `cu`: finca. `cuadros`: a qué cuadros va; vacío o ausente = toda la finca (se reparte por hectárea). `monto`: total del gasto. */
 export interface Gasto { fecha: string; cu: string; cuadros?: string[]; cat: CatGasto; desc: string; monto: number; moneda: Moneda; nota?: string }
+export type LaborServicio = 'poda' | 'pulverizacion' | 'raleo' | 'cosecha' | 'desmalezado' | 'otra'
+export type UnidadServicio = 'ha' | 'hora' | 'jornal' | 'bin'
+/** Labor hecha por un tercero (contratista o cuadrilla). `prov`: id de la cuadrilla/contratista o null con el nombre suelto en `provN`.
+ *  `labor` ('otra' con su nombre en `laborN`), `u` unidad, `cant`, `tarifa` por unidad (null = todavía no se sabe), `moneda`.
+ *  `cu`: finca; `cuadros`: dónde (vacío = toda la finca). `carg`: quién la cargó. La aprobación y el pago van aparte, en ServicioOk. */
+export interface Servicio { fecha: string; cu: string; cuadros?: string[]; prov: string | null; provN?: string; labor: LaborServicio; laborN?: string; u: UnidadServicio; cant: number; tarifa: number | null; moneda: Moneda; nota?: string; carg?: { u?: string; n: string } }
+export type EstadoOk = 'aprobado' | 'rechazado' | 'pagado'
+/** Quién y cuándo. */
+export interface Firma { u: string; n: string; f: string }
+/** Aprobación y pago de un Servicio. Solo el Dueño la escribe (owner_only en el servidor). Id: derivedId(servicioId, 'ok').
+ *  Guarda una copia de lo aprobado (cant, tarifa, moneda, monto): si después se corrige la labor, vuelve a quedar por aprobar.
+ *  `estado` null = se deshizo y vuelve a pendiente. `motivo`: por qué se rechazó. */
+export interface ServicioOk { s: string; estado: EstadoOk | null; cant: number; tarifa: number; moneda: Moneda; monto: number; apr?: Firma; pag?: Firma; motivo?: string }
 /** Trampa de monitoreo de la finca. `plaga`: clave de PLAGAS (src/domain/monitoreo.ts) o 'otra' con su nombre en `pn`.
  *  `cuadro`: dónde está (opcional). `inst`: fecha en que se colocó (ISO). `umbral`: capturas por trampa por semana que el productor
  *  usa para decidir (null = sin umbral). `capDias`: cuántos días dura la cápsula (lo dice el fabricante). `activa`: false = levantada. */
