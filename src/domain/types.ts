@@ -14,10 +14,11 @@ export interface Finca { n: string; dest: Dest; cols: number; rows: number; ha?:
 /** `i`, `j`: columna y fila en la grilla (puede haber huecos). `nom`: nombre opcional que le pone el productor ("Lote del fondo").
  *  `cond`: sistema de conducción (espaldero, vaso…). `pie`: portainjerto. `viv`: vivero donde se compraron las plantas.
  *  `dh`, `dp`: marco de plantación en metros (entre hileras y entre plantas); `dens` = plantas por hectárea (sale del marco o se carga a mano).
+ *  `ha`: superficie bruta (todo el cuadro); `han`: superficie neta plantada, sin callejones, cabeceras ni acequias (sin cargar = igual a la bruta).
  *  `hil`: cantidad de hileras del cuadro. `tplan`: tipo de plantación (tradicional, alta densidad, tresbolillo…). */
 /** Plano: `w`, `h` = casillas que ocupa en la grilla (1 si no está); `forma` = cómo se dibuja (ver FORMAS en cuadros.ts).
  *  `tipo`: si está, NO es un cuadro de cultivo sino un elemento del plano (entrada, pasillo, bomba, pileta…): no cuenta para curas, cosechas, riego ni hectáreas. */
-export interface Cuadro { finca_id: string; i: number; j: number; w?: number; h?: number; forma?: string; tipo?: string; nom?: string; ha: number; esp: string; var: string; anio: number; dens: number | null; estado: 'vacio' | 'joven' | 'produccion'; nota: string; cond?: string; pie?: string; viv?: string; dh?: number | null; dp?: number | null; hil?: number | null; tplan?: string }
+export interface Cuadro { finca_id: string; i: number; j: number; w?: number; h?: number; forma?: string; tipo?: string; nom?: string; ha: number; esp: string; var: string; anio: number; dens: number | null; estado: 'vacio' | 'joven' | 'produccion'; nota: string; cond?: string; pie?: string; viv?: string; dh?: number | null; dp?: number | null; hil?: number | null; tplan?: string; han?: number | null }
 /** Producto fitosanitario del propio productor. La carencia sale de la ETIQUETA del producto. */
 /** `plaga`: para qué se usa normalmente (se propone al cargar la cura). `foto`: foto del envase o la etiqueta, achicada, como `data:image/jpeg;base64,…`; sin foto se muestra una imagen predeterminada. */
 /** `pr`: precio por litro o kilo del envase (para Costos; null = sin cargar), en la moneda `prm` (pesos si no está). */

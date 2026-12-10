@@ -526,6 +526,20 @@ li.editando{background:var(--info-soft);border-radius:var(--r-sm)}
 .row.tarea{align-items:flex-start;flex-wrap:wrap}.row.tarea input[type=checkbox]{width:22px;min-height:22px;height:22px;margin-top:2px;flex:none}
 .row.tarea .grow{min-width:0;flex:1 1 180px}
 .row.tarea .acciones{display:flex;gap:var(--s3);margin-left:auto}
+/* Historial del cuadro */
+.hc-tit{display:flex;gap:var(--s3);align-items:center}.hc-tit h2{margin:0}.hc-tit p{margin:0}
+.hc-sup{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:var(--s3);margin:var(--s3) 0}
+.hc-sup>div{display:grid;gap:2px;padding:var(--s3);border:1px solid var(--line);border-radius:var(--r-md);background:var(--surface)}
+.hc-sup b{font-size:var(--fs-xl);font-weight:750;letter-spacing:-.02em;font-variant-numeric:lining-nums}
+.hc-lista{list-style:none;margin:0;padding:0;display:grid}
+.hc-ev{display:grid;grid-template-columns:auto 1fr auto;gap:var(--s3);align-items:start;padding:var(--s3) 0;border-top:1px solid var(--line)}
+.hc-ev:first-child{border-top:0}
+.hc-ico{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:var(--accent-soft);color:var(--accent)}
+.hc-cura .hc-ico{background:var(--warn-soft);color:var(--warn)}
+.hc-txt{min-width:0}.hc-txt p{margin:2px 0 0;overflow-wrap:anywhere}
+.hc-l1{display:flex;flex-wrap:wrap;gap:6px var(--s2);align-items:center}
+@media (max-width:560px){.hc-ev{grid-template-columns:auto 1fr}.hc-ev>.link{grid-column:2;justify-self:start;min-height:32px}}
+.dq-acc{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 /* Cuadrillas y contratistas: labores de terceros con su estado */
 .cuadrillas .inline select{width:auto;flex:none}
 .labores li.labor{display:grid;gap:6px;padding:var(--s3) 0;border-bottom:1px dashed var(--line)}
