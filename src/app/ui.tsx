@@ -1,8 +1,8 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { fruitSvg } from '../domain/fruit'
 import { ESP } from '../domain/catalog'
 import { anchoDe, etiquetaCuadro, largoDe, nroCuadro } from '../domain/cuadros'
-import type { Cuadro } from '../domain/types'
+import type { Cuadro, Moneda } from '../domain/types'
 
 export const Fruit = ({ esp, px = 20 }: { esp: string; px?: number }) => <span className="fruit" dangerouslySetInnerHTML={{ __html: fruitSvg(esp, px) }} />
 export function Field({ label, error, children }: { label: string; error?: string | null; children: ReactNode }) {
@@ -47,4 +47,14 @@ export function nombresCuadros(ids: string[], cuadros: { id: string; f: Cuadro }
   if (qs.some((c) => c.nom?.trim())) return y(qs.map((c) => etiquetaCuadro(c, cols)))
   const n = qs.map((c) => String(nroCuadro(c, cols)))
   return n.length === 1 ? `cuadro ${n[0]}` : `cuadros ${y(n)}`
+}
+
+const numPlata = (s: string) => { const n = Number(s.trim().replace(/\$|\s/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.')); return s.trim() && Number.isFinite(n) ? n : null }
+/** Precio con su moneda; se guarda al salir del campo. Sin `monedas`, no muestra el selector y guarda siempre en pesos. */
+export function PrecioEnLinea({ valor, moneda, unidad, onSave, monedas = true, label = 'Precio' }: { valor?: number | null; moneda?: Moneda; unidad: string; onSave(pr: number | null, m: Moneda): void; monedas?: boolean; label?: string }) {
+  const [t, setT] = useState(valor ? String(valor).replace('.', ',') : ''), [m, setM] = useState<Moneda>(moneda ?? 'ARS'), [err, setErr] = useState(false)
+  useEffect(() => { setT(valor ? String(valor).replace('.', ',') : ''); setM(moneda ?? 'ARS') }, [valor, moneda])
+  const guardar = (mm = m) => { const n = numPlata(t); if (t.trim() && !(n != null && n > 0)) return setErr(true); setErr(false); if ((n ?? null) !== (valor ?? null) || mm !== (moneda ?? 'ARS')) onSave(n, mm) }
+  return <span className="precio-in">{monedas ? <select aria-label="Moneda" value={m} onChange={(e) => { const mm = e.target.value as Moneda; setM(mm); guardar(mm) }}><option value="ARS">$</option><option value="USD">US$</option></select> : <span aria-hidden="true">$</span>}
+    <input inputMode="decimal" aria-label={label} value={t} aria-invalid={err} placeholder="sin precio" onChange={(e) => setT(e.target.value)} onBlur={() => guardar()} /><small className="muted">/{unidad}</small></span>
 }

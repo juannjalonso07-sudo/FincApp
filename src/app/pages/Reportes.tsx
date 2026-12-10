@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useAuth } from '../AuthProvider'
-import { useCosechas, useCuras, useFertilizaciones, useFertilizantes, useEntregas, useMonitoreos, useTrampas, useCuadros, useFincas, useProductos, useRiegos, type Nav } from '../hooks'
+import { useCosechas, useCuras, useFertilizaciones, useFertilizantes, useEntregas, useMonitoreos, useTrampas, useCuadros, useFincas, useProductos, useRiegos, useVerPlata, type Nav } from '../hooks'
 import { cuaderno, csv, type Tabla } from '../../domain/reportes'
 import { temporada, todayISO } from '../../domain/dates'
 import { canUse } from '../../plans/plans'
@@ -11,7 +11,8 @@ export function Reportes({ go }: Nav) {
   const org = useAuth().org!, fincas = useFincas(), cuadros = useCuadros(), curas = useCuras(), cosechas = useCosechas(), riegos = useRiegos(), entregas = useEntregas(), { map: prods } = useProductos(), ferts = useFertilizaciones(), { map: fertilizantes } = useFertilizantes(), mons = useMonitoreos(), { map: trampas } = useTrampas()
   const temps = useMemo(() => [...new Set([temporada(todayISO()), ...[...curas, ...ferts, ...mons, ...cosechas, ...riegos, ...entregas].map((r) => temporada(r.f.fecha))])].sort().reverse(), [curas, ferts, mons, cosechas, riegos, entregas])
   const [temp, setTemp] = useState(temps[0]), [fincaId, setFincaId] = useState(''), [busy, setBusy] = useState(false)
-  const tablas = useMemo(() => cuaderno({ temp, fincaId: fincaId || undefined, fincas, curas, cosechas, riegos, entregas, prods, cuadros, ferts, fertilizantes, mons, trampas }), [temp, fincaId, fincas, curas, cosechas, riegos, entregas, prods, cuadros, ferts, fertilizantes, mons, trampas])
+  const plata = useVerPlata()
+  const tablas = useMemo(() => cuaderno({ temp, plata, fincaId: fincaId || undefined, fincas, curas, cosechas, riegos, entregas, prods, cuadros, ferts, fertilizantes, mons, trampas }), [temp, plata, fincaId, fincas, curas, cosechas, riegos, entregas, prods, cuadros, ferts, fertilizantes, mons, trampas])
   const pro = canUse(org.plan, 'exportReports'), base = `fincapp-${temp.replace('/', '-')}${fincaId ? '-' + (fincas.find((f) => f.id === fincaId)?.f.n ?? '').replace(/\W+/g, '-').toLowerCase() : ''}`
 
   async function pdf() {

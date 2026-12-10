@@ -159,6 +159,21 @@ export class Store {
     await tx.done; this.emit(...new Set(records.map((r) => r.entity)))
   }
 
+  /** Borra de este equipo campos que el usuario ya no debe ver (p. ej. la plata, si es Encargado). No toca la cola de envíos
+   *  ni manda nada al servidor: solo saca el valor y su reloj de la copia local. Devuelve cuántos registros cambió. */
+  async olvidarCampos(campos: Readonly<Record<string, readonly string[]>>): Promise<number> {
+    const tx = this.db.transaction(['records'], 'readwrite'), os = tx.objectStore('records'), cambiados = new Set<string>(); let n = 0
+    for (const [entity, ks] of Object.entries(campos)) {
+      for (const r of (await os.index('entity').getAll(entity)) as LocalRecord[]) {
+        const tiene = ks.filter((k) => k in r.fields || k in r.clocks); if (!tiene.length) continue
+        for (const k of tiene) { delete r.fields[k]; delete r.clocks[k] }
+        await os.put(r); cambiados.add(entity); n++
+      }
+    }
+    await tx.done; if (cambiados.size) this.emit(...cambiados)
+    return n
+  }
+
   async cursor(): Promise<number> { return (await this.db.get('meta', 'cursor'))?.v ?? 0 }
   async setCursor(n: number) { await this.db.put('meta', { k: 'cursor', v: n }) }
 

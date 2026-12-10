@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useData } from '../DataProvider'
 import { useConfirm } from '../../ui/Dialog'
-import { useCosechas, useCuadrillas, useCuadros, useCuras, useEntregas, useFertilizaciones, useFertilizantes, useFincas, useProductos, useRiegos, useRows, type Nav } from '../hooks'
+import { useCosechas, useCuadrillas, useCuadros, useCuras, useEntregas, useFertilizaciones, useFertilizantes, useFincas, useProductos, useRiegos, useRows, useVerPlata, type Nav } from '../hooks'
 import type { Row } from '../../domain/carencia'
 import { CATS, costosTemporada, enPesos, fmtMonto, fmtPlata, gastoDeForm, porUnidad, temporadasCon, vacio, type FormGasto, type Monto, type ResFinca } from '../../domain/costos'
 import { etiquetaCuadro } from '../../domain/cuadros'
@@ -9,25 +9,16 @@ import { fmtDate, temporada, todayISO } from '../../domain/dates'
 import type { CatGasto, Gasto, Moneda } from '../../domain/types'
 import type { RiegoCfg } from '../../domain/riego'
 import { derivedId, uuidv7 } from '../../lib/ids'
-import { CuadroPicker, Empty, Field, nombresCuadros } from '../ui'
+import { CuadroPicker, Empty, Field, PrecioEnLinea as Precio, nombresCuadros } from '../ui'
 
 const CLAVE_TC = 'fincapp.costos.tc'
 const num = (s: string) => { const n = Number(s.trim().replace(/\$|\s/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.')); return s.trim() && Number.isFinite(n) ? n : null }
 const tono = (a: Monto, tc: number | null) => { const p = enPesos(a, tc); const v = p ?? (a.ARS || a.USD || 0); return v > 0 ? 'ok' : v < 0 ? 'bad' : '' }
 const FORM_VACIO = (cu: string): FormGasto => ({ cu, cuadros: [], fecha: todayISO(), cat: '', desc: '', monto: '', moneda: 'ARS', nota: '' })
 
-/** Precio con su moneda; se guarda al salir del campo. */
-function Precio({ valor, moneda, unidad, onSave }: { valor?: number | null; moneda?: Moneda; unidad: string; onSave(pr: number | null, m: Moneda): void }) {
-  const [t, setT] = useState(valor ? String(valor).replace('.', ',') : ''), [m, setM] = useState<Moneda>(moneda ?? 'ARS'), [err, setErr] = useState(false)
-  useEffect(() => { setT(valor ? String(valor).replace('.', ',') : ''); setM(moneda ?? 'ARS') }, [valor, moneda])
-  const guardar = (mm = m) => { const n = num(t); if (t.trim() && !(n != null && n > 0)) return setErr(true); setErr(false); if ((n ?? null) !== (valor ?? null) || mm !== (moneda ?? 'ARS')) onSave(n, mm) }
-  return <span className="precio-in"><select aria-label="Moneda" value={m} onChange={(e) => { const mm = e.target.value as Moneda; setM(mm); guardar(mm) }}><option value="ARS">$</option><option value="USD">US$</option></select>
-    <input inputMode="decimal" value={t} aria-invalid={err} placeholder="sin precio" onChange={(e) => setT(e.target.value)} onBlur={() => guardar()} /><small className="muted">/{unidad}</small></span>
-}
-
 /** Costos y resultado: lo que se gastó en cada cuadro y finca contra lo cosechado y cobrado, por temporada. */
 export function Costos({ preset }: Nav) {
-  const { store } = useData(), ask = useConfirm()
+  const { store } = useData(), ask = useConfirm(), plata = useVerPlata()   // el Encargado carga gastos pero no ve montos ni totales
   const fincas = useFincas(), cuadros = useCuadros(), curas = useCuras(), { rows: prods, map: productos } = useProductos(), ferts = useFertilizaciones(), { rows: fprods, map: fertilizantes } = useFertilizantes()
   const cosechas = useCosechas(), cuadrillas = useCuadrillas(), riegos = useRiegos(), riegoCfg = useRows<RiegoCfg>('riegocfg'), entregas = useEntregas(), gastos = useRows<Gasto>('gasto')
   const datos = { fincas, cuadros, curas, productos, ferts, fertilizantes, cosechas, cuadrillas, riegos, riegoCfg, entregas, gastos }
@@ -47,19 +38,22 @@ export function Costos({ preset }: Nav) {
   const nombre = (id: string) => fincas.find((x) => x.id === id)?.f.n ?? '—', cols = (id: string) => fincas.find((x) => x.id === id)?.f.cols ?? 1
   async function guardar() {
     if (saving.current) return
-    const g = gastoDeForm(f, todayISO()); if ('error' in g) return setErr(g.error)
+    // Sin ver plata, al corregir el monto viene vacío: si lo deja así, se corrige todo lo demás y el monto queda como estaba.
+    const sinMonto = !plata && !!editId && !f.monto.trim()
+    const g = gastoDeForm(sinMonto ? { ...f, monto: '1' } : f, todayISO()); if ('error' in g) return setErr(g.error)
     setErr(null); saving.current = true
     try {
       // Al corregir se manda todo: `cuadros: []` vuelve a "toda la finca" y `nota: ''` borra la nota.
-      await store.patch('gasto', editId ?? uuidv7(), { ...g.ok, ...(editId ? { nota: g.ok.nota ?? '' } : {}) } as unknown as Record<string, unknown>)
-      setOk(`Gasto ${editId ? 'corregido' : 'guardado'}: ${g.ok.desc}, ${fmtPlata(g.ok.monto, g.ok.moneda)}.`)
+      const { monto: _m, moneda: _mo, ...resto } = g.ok
+      await store.patch('gasto', editId ?? uuidv7(), { ...(sinMonto ? resto : g.ok), ...(editId ? { nota: g.ok.nota ?? '' } : {}) } as unknown as Record<string, unknown>)
+      setOk(`Gasto ${editId ? 'corregido' : 'guardado'}: ${g.ok.desc}${sinMonto ? '' : `, ${fmtPlata(g.ok.monto, g.ok.moneda)}`}.`)
       if (temporada(g.ok.fecha) !== temp) setTemp(temporada(g.ok.fecha))
       setEditId(null); setF({ ...FORM_VACIO(f.cu), cat: g.ok.cat, moneda: g.ok.moneda })
     } finally { saving.current = false }
   }
   function editar(g: Row<Gasto>) {
     setEditId(g.id); setErr(null); setOk(null)
-    setF({ cu: g.f.cu, cuadros: g.f.cuadros ?? [], fecha: g.f.fecha, cat: g.f.cat, desc: g.f.desc, monto: String(g.f.monto).replace('.', ','), moneda: g.f.moneda, nota: g.f.nota ?? '' })
+    setF({ cu: g.f.cu, cuadros: g.f.cuadros ?? [], fecha: g.f.fecha, cat: g.f.cat, desc: g.f.desc, monto: plata && g.f.monto != null ? String(g.f.monto).replace('.', ',') : '', moneda: g.f.moneda ?? 'ARS', nota: g.f.nota ?? '' })
     formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
   function cancelar() { setEditId(null); setErr(null); setF(FORM_VACIO(f.cu)) }
@@ -68,6 +62,38 @@ export function Costos({ preset }: Nav) {
   const usados = (ids: string[], rows: Row<{ n: string }>[]) => rows.filter((r) => ids.includes(r.id))
   const fz = res.faltan, faltaAlgo = fz.productos.length + fz.fertilizantes.length + fz.riegoSinCosto.length + fz.entregasSinPrecio + fz.cosechasSinTarifa + fz.dosisSinCaldo > 0
   const porHa = porUnidad(res.resultado, res.ha), costoKg = porUnidad(res.costo, res.kg)
+
+  const formulario = <>
+    <section className="card" ref={formRef}><h2>{editId ? 'Corregir gasto' : 'Cargar un gasto'}</h2>
+      {editId && <div className="banner info edicion" role="status"><span>Estás corrigiendo un gasto.</span><button className="btn small ghost" onClick={cancelar}>Cancelar corrección</button></div>}
+      {!fincas.length ? <Empty>Primero cargá una finca.</Empty> : <>
+        <div className="chips">{fincas.map((x) => <button key={x.id} className={`chip ${f.cu === x.id ? 'on' : ''}`} aria-pressed={f.cu === x.id} onClick={() => setF({ ...f, cu: x.id, cuadros: x.id === f.cu ? f.cuadros : [] })}>{x.f.n}</button>)}</div>
+        <Field label="¿En qué fue?"><div className="chips">{(Object.entries(CATS) as [CatGasto, string][]).map(([k, v]) => <button key={k} className={`chip ${f.cat === k ? 'on' : ''}`} aria-pressed={f.cat === k} onClick={() => setF({ ...f, cat: k })}>{v}</button>)}</div></Field>
+        <div className="two"><Field label="Qué fue"><input value={f.desc} maxLength={80} onChange={(e) => setF({ ...f, desc: e.target.value })} placeholder="Gasoil tractor, poda (4 jornales)…" /></Field>
+          <Field label="Fecha"><input type="date" max={todayISO()} value={f.fecha} onChange={(e) => setF({ ...f, fecha: e.target.value })} /></Field></div>
+        <div className="two"><Field label={!plata && editId ? 'Monto total (vacío = no cambia)' : 'Monto total'}><div className="inline"><select aria-label="Moneda" value={f.moneda} onChange={(e) => setF({ ...f, moneda: e.target.value as Moneda })}><option value="ARS">$ pesos</option><option value="USD">US$ dólares</option></select>
+          <input inputMode="decimal" value={f.monto} onChange={(e) => setF({ ...f, monto: e.target.value })} placeholder="Ej.: 85000" /></div></Field>
+          <Field label="Nota (opcional)"><input value={f.nota} maxLength={200} onChange={(e) => setF({ ...f, nota: e.target.value })} placeholder="N.º de factura, proveedor…" /></Field></div>
+        {deFinca.length > 0 && <><h3>¿Para toda la finca o para algunos cuadros?</h3><p className="muted small">Si no elegís cuadros, el gasto se reparte entre todos según sus hectáreas.</p>
+          <CuadroPicker key={f.cu} titulo={`Cuadros de ${finca?.f.n ?? ''}`} cuadros={deFinca} cols={finca?.f.cols ?? 1} sel={f.cuadros} onChange={(cuadros) => setF({ ...f, cuadros })} /></>}
+        <p className="muted small">Agroquímicos, fertilizantes, cosecha con cuadrilla y riego ya se calculan solos: cargá acá solo lo que no esté en otra pantalla, para no contarlo dos veces.</p>
+        {err && <p className="err" role="alert">{err}</p>}{ok && <p className="note ok" role="status">{ok}</p>}
+        <button className="btn primary" onClick={() => void guardar()}>{editId ? 'Guardar corrección' : 'Guardar gasto'}</button></>}
+    </section>
+  </>
+  const listaGastos = <>
+    <section className="card"><h2>Gastos cargados en {temp}</h2>{lista.length ? <ul className="plain">{lista.map((g) => <li key={g.id} className={`between ${g.id === editId ? 'editando' : ''}`}>
+      <span><strong>{fmtDate(g.f.fecha)} · {g.f.desc}</strong>{plata && g.f.monto != null ? <> · {fmtPlata(g.f.monto, g.f.moneda)}</> : null}<br /><small className="muted">{CATS[g.f.cat] ?? 'Otros'} · {nombre(g.f.cu)}{g.f.cuadros?.length ? ` (${nombresCuadros(g.f.cuadros, cuadros, cols(g.f.cu))})` : ' (toda la finca)'}{g.f.nota ? ` · ${g.f.nota}` : ''}</small></span>
+      <span className="acciones"><button className="link" aria-label={`Editar el gasto ${g.f.desc}`} onClick={() => editar(g)}>Editar</button>
+        <button className="link bad" onClick={async () => { if (await ask({ title: '¿Anular este gasto?', body: 'Deja de contar en los costos. Esta acción queda registrada.', ok: 'Anular', danger: true })) { if (g.id === editId) cancelar(); void store.remove('gasto', g.id) } }}>Anular</button></span></li>)}</ul>
+      : <Empty>Todavía no cargaste gastos a mano en esta temporada.</Empty>}</section>
+  </>
+
+  if (!plata) return <div className="page costos"><h1>Gastos</h1>
+    <p className="muted">Cargá acá los gastos de la finca (gasoil, jornales, repuestos, fletes…). El Dueño ve los montos y los totales; vos ves lo que cargaste para poder corregirlo.</p>
+    <Field label="Temporada (julio a junio)"><select value={temp} onChange={(e) => setTemp(e.target.value)}>{temps.map((t) => <option key={t} value={t}>{t}</option>)}</select></Field>
+    {formulario}{listaGastos}
+  </div>
 
   return <div className="page costos"><h1>Costos y resultado</h1>
     <p className="muted">Cuánto gastaste y cuánto te dejó cada cuadro y cada finca. Se calcula solo con tus curas, fertilizaciones, cuadrillas, riegos y entregas; sumá a mano el resto (gasoil, poda, fletes, impuestos…).</p>
@@ -91,28 +117,7 @@ export function Costos({ preset }: Nav) {
 
     {!fincas.length ? <Empty>Primero cargá una finca en “Fincas”.</Empty> : res.fincas.map((F) => <FincaCard key={F.id} F={F} nombre={nombre(F.id)} cuadros={cuadros} cols={cols(F.id)} tc={hayUSD ? tc : null} />)}
 
-    <section className="card" ref={formRef}><h2>{editId ? 'Corregir gasto' : 'Cargar un gasto'}</h2>
-      {editId && <div className="banner info edicion" role="status"><span>Estás corrigiendo un gasto.</span><button className="btn small ghost" onClick={cancelar}>Cancelar corrección</button></div>}
-      {!fincas.length ? <Empty>Primero cargá una finca.</Empty> : <>
-        <div className="chips">{fincas.map((x) => <button key={x.id} className={`chip ${f.cu === x.id ? 'on' : ''}`} aria-pressed={f.cu === x.id} onClick={() => setF({ ...f, cu: x.id, cuadros: x.id === f.cu ? f.cuadros : [] })}>{x.f.n}</button>)}</div>
-        <Field label="¿En qué fue?"><div className="chips">{(Object.entries(CATS) as [CatGasto, string][]).map(([k, v]) => <button key={k} className={`chip ${f.cat === k ? 'on' : ''}`} aria-pressed={f.cat === k} onClick={() => setF({ ...f, cat: k })}>{v}</button>)}</div></Field>
-        <div className="two"><Field label="Qué fue"><input value={f.desc} maxLength={80} onChange={(e) => setF({ ...f, desc: e.target.value })} placeholder="Gasoil tractor, poda (4 jornales)…" /></Field>
-          <Field label="Fecha"><input type="date" max={todayISO()} value={f.fecha} onChange={(e) => setF({ ...f, fecha: e.target.value })} /></Field></div>
-        <div className="two"><Field label="Monto total"><div className="inline"><select aria-label="Moneda" value={f.moneda} onChange={(e) => setF({ ...f, moneda: e.target.value as Moneda })}><option value="ARS">$ pesos</option><option value="USD">US$ dólares</option></select>
-          <input inputMode="decimal" value={f.monto} onChange={(e) => setF({ ...f, monto: e.target.value })} placeholder="Ej.: 85000" /></div></Field>
-          <Field label="Nota (opcional)"><input value={f.nota} maxLength={200} onChange={(e) => setF({ ...f, nota: e.target.value })} placeholder="N.º de factura, proveedor…" /></Field></div>
-        {deFinca.length > 0 && <><h3>¿Para toda la finca o para algunos cuadros?</h3><p className="muted small">Si no elegís cuadros, el gasto se reparte entre todos según sus hectáreas.</p>
-          <CuadroPicker key={f.cu} titulo={`Cuadros de ${finca?.f.n ?? ''}`} cuadros={deFinca} cols={finca?.f.cols ?? 1} sel={f.cuadros} onChange={(cuadros) => setF({ ...f, cuadros })} /></>}
-        <p className="muted small">Agroquímicos, fertilizantes, cosecha con cuadrilla y riego ya se calculan solos: cargá acá solo lo que no esté en otra pantalla, para no contarlo dos veces.</p>
-        {err && <p className="err" role="alert">{err}</p>}{ok && <p className="note ok" role="status">{ok}</p>}
-        <button className="btn primary" onClick={() => void guardar()}>{editId ? 'Guardar corrección' : 'Guardar gasto'}</button></>}
-    </section>
-
-    <section className="card"><h2>Gastos cargados en {temp}</h2>{lista.length ? <ul className="plain">{lista.map((g) => <li key={g.id} className={`between ${g.id === editId ? 'editando' : ''}`}>
-      <span><strong>{fmtDate(g.f.fecha)} · {g.f.desc}</strong> · {fmtPlata(g.f.monto, g.f.moneda)}<br /><small className="muted">{CATS[g.f.cat] ?? 'Otros'} · {nombre(g.f.cu)}{g.f.cuadros?.length ? ` (${nombresCuadros(g.f.cuadros, cuadros, cols(g.f.cu))})` : ' (toda la finca)'}{g.f.nota ? ` · ${g.f.nota}` : ''}</small></span>
-      <span className="acciones"><button className="link" aria-label={`Editar el gasto ${g.f.desc}`} onClick={() => editar(g)}>Editar</button>
-        <button className="link bad" onClick={async () => { if (await ask({ title: '¿Anular este gasto?', body: 'Deja de contar en los costos. Esta acción queda registrada.', ok: 'Anular', danger: true })) { if (g.id === editId) cancelar(); void store.remove('gasto', g.id) } }}>Anular</button></span></li>)}</ul>
-      : <Empty>Todavía no cargaste gastos a mano en esta temporada.</Empty>}</section>
+    {formulario}{listaGastos}
 
     <section className="card"><h2>Precios para calcular</h2><p className="muted small">Con el precio de cada producto la app calcula sola lo que costó cada cura y cada fertilización (dosis × hectáreas × precio). Usa el precio de hoy.</p>
       <h3>Agroquímicos</h3>{prods.length ? <ul className="plain">{[...prods].sort((a, b) => a.f.n.localeCompare(b.f.n)).map((p) => <li key={p.id} className="between"><span>{p.f.n}{fz.productos.includes(p.id) && <span className="tagw"> · usado sin precio</span>}</span>
