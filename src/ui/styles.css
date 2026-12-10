@@ -526,3 +526,17 @@ li.editando{background:var(--info-soft);border-radius:var(--r-sm)}
 .row.tarea{align-items:flex-start;flex-wrap:wrap}.row.tarea input[type=checkbox]{width:22px;min-height:22px;height:22px;margin-top:2px;flex:none}
 .row.tarea .grow{min-width:0;flex:1 1 180px}
 .row.tarea .acciones{display:flex;gap:var(--s3);margin-left:auto}
+
+/* Menú a medida (pantalla Menú y "Sumar secciones") */
+.nav.sumar{color:var(--muted);font-weight:500;border:1px dashed var(--line-strong);margin-top:4px}
+.nav.sumar:hover{border-color:var(--muted)}
+.secc-fijas{display:flex;flex-wrap:wrap;gap:var(--s2)}.secc-fijas .chip{cursor:default}.secc-fijas .chip:hover{transform:none;border-color:var(--line-strong)}
+.secc-list h2{padding:0 var(--s4)}
+.row.secc{align-items:flex-start;min-height:64px}.row.secc>svg{flex:none;margin-top:3px;color:var(--muted)}
+.row.secc .grow{display:flex;flex-direction:column;gap:2px;min-width:0}
+.row.secc .link{min-height:32px}
+.switch{flex:none;position:relative;width:52px;height:32px;margin-top:2px;border-radius:var(--r-full);border:1px solid var(--line-strong);background:var(--surface2);cursor:pointer;transition:background-color var(--d2) var(--ease),border-color var(--d2)}
+.switch i{position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:var(--muted);box-shadow:var(--shadow-1, 0 1px 3px rgb(0 0 0 / .2));transition:transform var(--d2) var(--ease-spring)}
+.switch.on{background:var(--primary);border-color:var(--primary)}.switch.on i{transform:translateX(20px);background:#fff}
+.switch:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){.switch,.switch i{transition:none}}

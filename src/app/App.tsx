@@ -24,6 +24,8 @@ import { Entregas } from './pages/Entregas'
 import { Cuadrillas } from './pages/Cuadrillas'
 import { Reportes } from './pages/Reportes'
 import { PicheFlotante } from './pages/Piche'
+import { Secciones, useSecciones } from './pages/Secciones'
+import { OPCIONALES, visible } from './secciones'
 import { Copias, Cuenta, Miembros, PlanPage } from './pages/Cuenta'
 import { Legal, LegalLinks } from './pages/Legal'
 import { go, href, useRoute } from './router'
@@ -109,7 +111,7 @@ function OrgSetup() {
 const PAGES: { k: string; t: string; main?: boolean; sec?: 'op' | 'cuenta' }[] = [
   { k: 'inicio', t: 'Inicio', main: true }, { k: 'mapa', t: 'Mapa', main: true }, { k: 'fincas', t: 'Fincas' }, { k: 'curacion', t: 'Curación', main: true }, { k: 'cosecha', t: 'Cosecha', main: true },
   { k: 'fertilizacion', t: 'Fertilización' }, { k: 'monitoreo', t: 'Monitoreo' }, { k: 'entregas', t: 'Entregas' }, { k: 'costos', t: 'Costos' }, { k: 'riego', t: 'Riego' }, { k: 'cuadrillas', t: 'Cuadrillas' }, { k: 'tareas', t: 'Tareas' }, { k: 'mercado', t: 'Mercado' }, { k: 'reportes', t: 'Reportes' },
-  { k: 'miembros', t: 'Equipo', sec: 'cuenta' }, { k: 'plan', t: 'Plan', sec: 'cuenta' }, { k: 'copias', t: 'Copias', sec: 'cuenta' }, { k: 'cuenta', t: 'Cuenta', sec: 'cuenta' },
+  { k: 'secciones', t: 'Menú', sec: 'cuenta' }, { k: 'miembros', t: 'Equipo', sec: 'cuenta' }, { k: 'plan', t: 'Plan', sec: 'cuenta' }, { k: 'copias', t: 'Copias', sec: 'cuenta' }, { k: 'cuenta', t: 'Cuenta', sec: 'cuenta' },
 ]
 function Shell() {
   const a = useAuth(); const { engine } = useData(), sync = useSync(), route = useRoute(), org = a.org!, ask = useConfirm(), ej = useEjemplo()
@@ -118,6 +120,9 @@ function Shell() {
   const [dark, setDark] = useState(document.documentElement.dataset.theme === 'dark'), [more, setMore] = useState(false); const manual = !!themePref()
   const items = PAGES.filter((p) => p.k !== 'miembros' || (can.manageMembers(org.role) && a.mode === 'cloud'))
   const page = items.some((p) => p.k === route.page) ? route.page : 'inicio'
+  // Menú a medida: lo básico siempre; lo demás cuando tiene datos o se prende en "Menú". Una sección oculta igual se abre por enlace.
+  const secc = useSecciones(), enMenu = items.filter((p) => visible(p.k, secc.estado) || p.k === page)
+  const ocultas = OPCIONALES.filter((o) => items.some((p) => p.k === o.k) && !visible(o.k, secc.estado)).length
   useEffect(() => { document.title = `${items.find((p) => p.k === page)?.t ?? 'FincApp'} · FincApp`; setMore(false) }, [page])
   const label = { idle: sync.pending ? `${sync.pending} sin enviar` : 'Todo guardado', syncing: 'Sincronizando…', offline: 'Sin conexión: tus datos se guardan en este equipo', auth: 'Volvé a iniciar sesión', error: sync.error && /acceso/.test(sync.error) ? sync.error : 'No se pudo sincronizar. Reintentamos solos.' }[sync.status]
   const link = (p: (typeof PAGES)[number]) => <a key={p.k} href={href(p.k)} className={`nav ${p.main ? 'main' : ''}`} aria-current={page === p.k ? 'page' : undefined}><Icon n={p.k} />{p.t}</a>
@@ -125,7 +130,9 @@ function Shell() {
   return <div className="shell">
     <nav className={`side ${more ? 'open' : ''}`} aria-label="Principal">
       <div className="brand"><Logo size={30} /><span>FincApp{a.orgs.length > 1 ? <select className="org-pick" value={org.id} aria-label="Empresa" onChange={(e) => a.selectOrg(e.target.value)}>{a.orgs.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select> : <small>{org.name}</small>}</span></div>
-      <div className="side-links">{items.filter((p) => !p.sec).map(link)}<div className="nav-sep" />{items.filter((p) => p.sec).map(link)}
+      <div className="side-links">{enMenu.filter((p) => !p.sec).map(link)}
+        {ocultas > 0 && page !== 'secciones' && <a href={href('secciones')} className="nav sumar" title="Prender más secciones"><Icon n="sumar" />Sumar secciones</a>}
+        <div className="nav-sep" />{enMenu.filter((p) => p.sec).map(link)}
         <button className="nav more" aria-expanded={more} onClick={() => setMore(!more)}><Icon n="mas" />Más</button></div>
       <div className="who"><span className="avatar" aria-hidden="true">{initials(who)}</span><strong title={who}>{who}</strong><span>{ROLE_NAME[org.role]} · <span className={`plan-badge ${org.plan === 'pro' ? 'pro' : ''}`}>Plan {PLAN_INFO[org.plan].name}</span></span>
         {a.mode === 'cloud' && <button className="btn small ghost out" onClick={() => void salir()}><Icon n="salir" size={16} />Cerrar sesión</button>}</div></nav>
@@ -140,7 +147,7 @@ function Shell() {
       <div key={page + (route.params.f ?? '')}>
         {page === 'inicio' && <Inicio {...nav} />}{page === 'mapa' && <Mapa {...nav} />}{page === 'fincas' && <Fincas {...nav} />}{page === 'curacion' && <Curacion {...nav} />}{page === 'fertilizacion' && <Fertilizacion {...nav} />}{page === 'monitoreo' && <Monitoreo {...nav} />}{page === 'cosecha' && <Cosecha {...nav} />}{page === 'costos' && <Costos {...nav} />}
         {page === 'entregas' && <Entregas {...nav} />}{page === 'riego' && <Riego {...nav} />}{page === 'cuadrillas' && <Cuadrillas />}{page === 'tareas' && <Tareas />}{page === 'mercado' && <Mercado />}{page === 'reportes' && <Reportes {...nav} />}
-        {page === 'miembros' && <Miembros />}{page === 'plan' && <PlanPage />}{page === 'copias' && <Copias />}{page === 'cuenta' && <Cuenta />}
+        {page === 'secciones' && <Secciones titulos={Object.fromEntries(items.map((p) => [p.k, p.t]))} />}{page === 'miembros' && <Miembros />}{page === 'plan' && <PlanPage />}{page === 'copias' && <Copias />}{page === 'cuenta' && <Cuenta />}
       </div>
       <footer className="foot"><LegalLinks /></footer>
     </main><PicheFlotante /><Recorrido /></div>
