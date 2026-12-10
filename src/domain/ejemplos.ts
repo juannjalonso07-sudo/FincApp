@@ -38,7 +38,9 @@ export function fincaDeEjemplo(hoy: string, id: () => string): Item[] {
   add('cuadro', { ...base, esp: 'cereza', estado: 'joven', anio: 2024, var: 'Lapins', cond: 'Multieje (KGB / UFO)', pie: 'Gisela 6', i: 2, j: 1, nota: 'Recién plantado: todavía no produce.' })
 
   const prod: Record<string, string> = {}
-  for (const p of PRODUCTOS_EJEMPLO) prod[p.n] = add('producto', { ...p })
+  // Precios de referencia (por L o kg) solo para que la pantalla Costos muestre algo: no se copian a los productos propios.
+  const PRECIO: Record<string, number> = { Spinosad: 210000, 'Oxicloruro de cobre': 9500, Abamectina: 38000, 'Azufre mojable': 2600, Tebuconazol: 42000, 'Aceite mineral': 3200 }
+  for (const p of PRODUCTOS_EJEMPLO) prod[p.n] = add('producto', { ...p, pr: PRECIO[p.n] ?? null })
   const item = (n: string, dosis: number, plaga?: string) => { const p = PRODUCTOS_EJEMPLO.find((x) => x.n === n)!; return { p: prod[n], dosis, ...(plaga ? { plaga } : {}), car: { n: p.n, c: p.c, e: p.e } } }
   const apl = { hora: '07:30', apl: 'Pedro Gómez', resp: 'Ing. Agr. Laura Díaz (MP 1234)', maq: 'Turbopulverizadora 2000 L', caldo: 1500 }
   add('curacion', { fecha: addDays(hoy, -25), cu: [fincaId], items: [item('Oxicloruro de cobre', 2, 'Torque'), item('Aceite mineral', 5)], nota: '', ...apl, clima: { viento: 5, dir: 'S', temp: 16, hum: 60, cielo: 'Despejado' } })
@@ -51,10 +53,12 @@ export function fincaDeEjemplo(hoy: string, id: () => string): Item[] {
   add('entrega', { fecha: addDays(hoy, -6), cu: fincaId, dest: 'mercado_interno', comprador: 'Mercado Central (puesto 214)', remito: '0001-00004521', bins: 12, kg: 4800, precio: 650, moneda: 'ARS', estado: 'recibida' })
 
   // Riego: goteo con 2 goteros de 4 L/h por planta; la app calcula el agua con las horas.
-  const cfg: RiegoCfg = { finca_id: fincaId, met: 'goteo', gpp: 2, qg: 4 }
+  const cfg: RiegoCfg = { finca_id: fincaId, met: 'goteo', gpp: 2, qg: 4, costoM3: 45 }
   add('riegocfg', { ...cfg }, derivedId(fincaId, 'riegocfg'))
   const regados = out.filter((x) => x.entity === 'cuadro' && !x.fields.tipo).map((x) => ({ id: x.id, f: x.fields as unknown as Cuadro }))
   for (const dd of [-10, -6, -2]) { const c = calcularRiego(cfg, regados, 8); if (c.ok) add('riego', { cu: fincaId, fecha: addDays(hoy, dd), horas: 8, cuadros: [], m3: c.r.m3, mm: c.r.mm, m3ha: c.r.m3ha, det: c.r.det, met: c.r.met }) }
+  add('gasto', { fecha: addDays(hoy, -20), cu: fincaId, cuadros: [], cat: 'combustible', desc: 'Gasoil del tractor', monto: 180000, moneda: 'ARS' })
+  add('gasto', { fecha: addDays(hoy, -15), cu: fincaId, cuadros: d, cat: 'mano_obra', desc: 'Raleo de duraznos (12 jornales)', monto: 420000, moneda: 'ARS' })
   add('turno', { cu: fincaId, dias: [1, 4], hora: '06:00', horas: 8, resp: 'Pedro Gómez', activo: true })
 
   add('tarea', { t: 'Revisar trampas de grafolita', cu: fincaId, fecha: hoy, hecha: false })
