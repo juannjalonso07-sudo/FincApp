@@ -1,8 +1,9 @@
+import type { Role } from '../plans/plans'
 import { isISO } from './dates'
 import type { Responsable, Tarea } from './types'
 
 /** Alguien del equipo, como lo devuelve `org_miembros` (más el nombre para mostrar). */
-export interface Miembro { u: string; n: string; rol: 'owner' | 'manager' }
+export interface Miembro { u: string; n: string; rol: Role }
 
 /** Nombre para mostrar: el que cargó al registrarse o, si no, la parte de antes de la @ del correo. */
 export function nombreMiembro(nombre: string | null | undefined, email: string | null | undefined): string {

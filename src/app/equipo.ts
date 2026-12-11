@@ -1,3 +1,4 @@
+import type { Role } from '../plans/plans'
 import { useEffect, useState } from 'react'
 import { supabase } from '../supabase/client'
 import { useAuth } from './AuthProvider'
@@ -20,7 +21,7 @@ export function useEquipo(): Miembro[] {
     let vivo = true
     void supabase.rpc('org_miembros', { p_org: orgId }).then(({ data, error }) => {
       if (error || !Array.isArray(data) || !vivo) return
-      const l: Miembro[] = data.map((m: { user_id: string; role: 'owner' | 'manager'; nombre: string | null; email: string | null }) => ({ u: m.user_id, rol: m.role, n: nombreMiembro(m.nombre, m.email) }))
+      const l: Miembro[] = data.map((m: { user_id: string; role: Role; nombre: string | null; email: string | null }) => ({ u: m.user_id, rol: m.role, n: nombreMiembro(m.nombre, m.email) }))
       setLista(l); try { localStorage.setItem(clave(orgId), JSON.stringify(l)) } catch { /* ok */ }
     })
     return () => { vivo = false }

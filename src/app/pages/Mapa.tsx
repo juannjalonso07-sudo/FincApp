@@ -32,7 +32,7 @@ export function Mapa({ go, preset }: Nav) {
   const [draw, setDrawRaw] = useState<P[] | null>(null), [hist, setHist] = useState<P[][]>([]), [modo, setModo] = useState<Modo>('tocar'), [vtx, setVtx] = useState<number | null>(null), [zoom, setZoom] = useState(0)
   // Lugar con ícono: primero se toca el mapa, después se elige qué es.
   const [lugar, setLugar] = useState<{ p: P | null; t: TipoLugar; n: string } | null>(null), [lugSel, setLugSel] = useState<string | null>(null)
-  const owner = can.manageFincas(org.role), hoy = todayISO()
+  const owner = can.editarPlano(org.role), hoy = todayISO()
   const estados = useMemo(() => Object.fromEntries(fincas.map((f) => [f.id, estadoFinca(libreDe(f.id, f.f.dest, curas, prods), hoy)])), [fincas, curas, prods, hoy])
   const finca = fincas.find((f) => f.id === sel) ?? null, ha = draw ? areaHa(draw) : 0
 
@@ -220,6 +220,6 @@ export function Mapa({ go, preset }: Nav) {
           {owner && <button className="btn small" onClick={(ev) => { ev.stopPropagation(); verFinca(f.id); empezar(f.f.geo?.slice() ?? []) }}>{f.f.geo?.length ? 'Editar contorno' : 'Dibujar contorno'}</button>}
           {owner && <button className="btn small ghost" onClick={(ev) => { ev.stopPropagation(); verFinca(f.id); salir(); setLugSel(null); setMsg(null); setLugar({ p: null, t: 'casa', n: '' }) }}>Marcar lugar</button>}
           <button className="btn small ghost" onClick={(ev) => { ev.stopPropagation(); go('curacion', { fincaId: f.id }) }}>Registrar cura</button></span></div> })}</div>}
-      {!owner && <p className="muted small">Solo el Dueño puede dibujar contornos y marcar lugares.</p>}</section>
+      {!owner && <p className="muted small">Los contornos y los lugares los marcan el Dueño y el Agrimensor.</p>}</section>
   </div>
 }
