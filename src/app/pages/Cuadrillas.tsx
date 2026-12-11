@@ -187,6 +187,6 @@ export function Cuadrillas() {
       <div className="two"><Field label="Nombre"><input value={q.n} maxLength={60} onChange={(e) => setQ({ ...q, n: e.target.value })} placeholder="Cuadrilla de Juan, Pulverizaciones Pérez" /></Field><Field label="Jefe o contacto (opcional)"><input value={q.jefe} maxLength={60} onChange={(e) => setQ({ ...q, jefe: e.target.value })} /></Field></div>
       <div className="two"><Field label="Personas"><input inputMode="numeric" value={q.personas} onChange={(e) => setQ({ ...q, personas: e.target.value })} /></Field>{verPlata && <Field label="Pago por bin en cosecha, en $ (opcional)"><input inputMode="decimal" value={q.tarifa} onChange={(e) => setQ({ ...q, tarifa: e.target.value })} placeholder="Ej.: 1500" /></Field>}</div>
       <p className="muted small">Por privacidad no guardamos datos personales de cada trabajador: solo el nombre de la cuadrilla o empresa y su contacto.</p>
-      {qErr && <p className="err" role="alert">{qErr}</p>}<button className="btn" onClick={() => void addCuadrilla()}>+ Agregar</button></section>
+      {qErr && <p className="err" role="alert">{qErr}</p>}<button className="btn" onClick={() => void addCuadrilla()}>+ Agregar cuadrilla o contratista</button></section>
   </div>
 }
