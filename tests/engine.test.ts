@@ -20,6 +20,7 @@ const mk = async (uid: string, ctl: any = {}) => {
 beforeAll(async () => {
   setEmail(MGR, 'e@x.com')
   db = await makeDb()
+  await db.exec(`update private.ajustes set planes_abiertos = false`)   // estos tests prueban los límites del plan Gratis
   org = (await asUser(db, OWNER, `select create_org('Empresa de prueba') id`)).rows[0].id
   const tok = (await asUser(db, OWNER, `select create_invite($1::uuid,'e@x.com','manager') t`, [org])).rows[0].t
   await asUser(db, MGR, `select accept_invite($1)`, [tok])

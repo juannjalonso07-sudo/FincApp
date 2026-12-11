@@ -16,6 +16,7 @@ const push = async (uid: string, org: string, ops: any[]) =>
 beforeAll(async () => {
   setEmail(U3, 'encargado@x.com')
   db = await makeDb()
+  await db.exec(`update private.ajustes set planes_abiertos = false`)   // estos tests prueban los límites del plan Gratis
   orgA = (await asUser(db, U1, `select create_org('Finca Los Álamos') id`)).rows[0].id
   orgB = (await asUser(db, U2, `select create_org('Frutales del Sur') id`)).rows[0].id
   const tok = (await asUser(db, U1, `select create_invite($1::uuid,'encargado@x.com','manager') t`, [orgA])).rows[0].t

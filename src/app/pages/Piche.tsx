@@ -2,7 +2,7 @@ import { Fragment, useEffect, useRef, useState, type FormEvent, type ReactNode }
 import { useAuth } from '../AuthProvider'
 import { supabase } from '../../supabase/client'
 import { go, href, useRoute } from '../router'
-import { PLAN_INFO } from '../../plans/plans'
+import { PLANES_ABIERTOS, PLAN_INFO } from '../../plans/plans'
 import { Icon } from '../../ui/icons'
 import { MARGEN, leerPos, soltarBoton, topDe, type PosBoton } from '../pichePos'
 
@@ -153,6 +153,7 @@ function PicheChat({ abierto, onCerrar, onRespuesta }: { abierto: boolean; onCer
         {err && <p className="err" role="alert">{err}</p>}
         {sinConsultas ? <div className="upsell piche-tope"><strong>Llegaste al tope de este mes</strong>
           {org.plan === 'pro' ? <p className="muted small">Usaste las {uso!.tope} consultas del mes. El 1.º del mes que viene se renuevan.</p>
+            : PLANES_ABIERTOS ? <p className="muted small">Por ahora Piche trae {PLAN_INFO.free.pichePorMes} consultas por mes. El 1.º del mes que viene se renuevan.</p>
             : <><p className="muted small">El plan Gratis trae {PLAN_INFO.free.pichePorMes} consultas por mes. Con el plan Pro tenés {PLAN_INFO.pro.pichePorMes}.</p><a className="btn small primary" href={href('plan')} onClick={onCerrar}>Ver plan Pro</a></>}</div>
           : <form className="chat-input" onSubmit={submit}>
             <textarea ref={campo} rows={2} value={txt} maxLength={4000} disabled={!online} placeholder={online ? 'Escribí tu consulta…' : 'Sin conexión: Piche necesita internet'} aria-label="Tu consulta"

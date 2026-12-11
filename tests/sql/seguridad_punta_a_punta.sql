@@ -24,6 +24,8 @@ declare
   org_a uuid; org_b uuid; tok text; tok2 text; r jsonb; n int; x text; v uuid;
   res jsonb := '[]'; fallas int;
 begin
+  -- Los límites del plan Gratis se prueban con los planes cerrados (planes abiertos por ahora: 20261211230000). Se deshace al final.
+  if to_regclass('private.ajustes') is not null then update private.ajustes set planes_abiertos = false; end if;
   -- ===== Datos de prueba (cada alta pasa por las mismas RPC que usa la app) =====
   -- Dueño A crea su empresa
   perform set_config('request.jwt.claims', jsonb_build_object('sub', u_dueno_a, 'email', 'dueno.a@fincapp.test', 'role', 'authenticated')::text, true);

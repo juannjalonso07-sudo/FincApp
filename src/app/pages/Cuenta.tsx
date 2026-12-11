@@ -3,7 +3,7 @@ import { useAuth } from '../AuthProvider'
 import { ejemploDbName, useData, useEjemplo, useRecords } from '../DataProvider'
 import { abrirRecorrido } from '../Recorrido'
 import { go } from '../router'
-import { PLAN_INFO, ROLE_NAME, can } from '../../plans/plans'
+import { PLANES_ABIERTOS, PLAN_INFO, ROLE_NAME, can } from '../../plans/plans'
 import { supabase } from '../../supabase/client'
 import { validEmail } from '../../ui/validate'
 import { useConfirm } from '../../ui/Dialog'
@@ -62,6 +62,16 @@ function PlanReal() {
     try { const r = await fn<{ codigo: string }>('mp-baja', { org_id: org.id }); setCodigo(r.codigo); await cargar(); await a.refresh() } catch (e: any) { setErr(e.message) } finally { setBusy(false) }
   }
   const activa = sub && ['authorized', 'pending', 'paused'].includes(sub.status)
+  if (PLANES_ABIERTOS) return <div className="page"><h1>Plan</h1>
+    <section className="card proximamente"><h2>Planes <span className="pill ok">Próximamente</span></h2>
+      <p>Por ahora FincApp es <strong>gratis y con todo abierto</strong>, para que la pruebes sin límites:</p>
+      <ul><li>Fincas y empresas ilimitadas</li><li>Cuaderno de campo, cosecha, riego, costos y entregas</li><li>Pizarra de precios regionales</li><li>Reportes en PDF y Excel</li><li>Funciona sin conexión</li></ul>
+      <p className="muted small">Más adelante vamos a sumar planes. Te vamos a avisar antes, y no se borra nada de lo que cargues.</p></section>
+    {owner && cloud && (activa || org.plan === 'pro') && <section className="card"><h2>Tu suscripción</h2>
+      {sub && <p>Estado: <strong>{({ authorized: 'Activa', pending: 'Esperando el pago', paused: 'Pausada', cancelled: 'Dada de baja' } as Record<string, string>)[sub.status] ?? sub.status}</strong></p>}
+      {activa && <button className="btn danger" disabled={busy} onClick={() => void baja()}>Dar de baja</button>}
+      {codigo && <p className="note ok" role="status">Listo, la suscripción quedó dada de baja. Código de baja: <strong>{codigo}</strong>. Guardalo como comprobante.</p>}</section>}
+    {err && <p className="err" role="alert">{err}</p>}</div>
   return <div className="page"><h1>Plan</h1><p className="muted">Estás en el plan <strong>{PLAN_INFO[org.plan].name}</strong>. Usás {fincas.length} de {PLAN_INFO[org.plan].maxFincas === Infinity ? 'fincas ilimitadas' : `${PLAN_INFO[org.plan].maxFincas} finca`}.</p>
     {volvio && !codigo && <p className="note ok" role="status">Volviste de Mercado Pago. Cuando se apruebe el pago, tu plan pasa a Pro solo (puede tardar unos minutos).</p>}
     <div className="plans">{(['free', 'pro'] as const).map((p) => <div key={p} className={`card ${org.plan === p ? 'current' : ''}`}><h2>{PLAN_INFO[p].name}{p === 'pro' && PRICE > 0 && <span className="muted small"> · {ars(PRICE)} por mes</span>}</h2><ul>
@@ -113,7 +123,7 @@ export function Cuenta() {
   }
   return <div className="page"><h1>Cuenta</h1>
     {cloud && <section className="card"><h2>Tus datos</h2><p className="muted small">{a.user?.email}</p><div className="inline"><input value={name} onChange={(e) => setName(e.target.value)} aria-label="Nombre completo" placeholder="Nombre completo" /><button className="btn" onClick={() => void guardarNombre()}>Guardar</button></div></section>}
-    <section className="card"><h2>Empresas</h2><div className="list">{a.orgs.map((o) => <div key={o.id} className={`row ${o.id === org.id ? 'on' : ''}`}><strong>{o.name}</strong><span className="muted small">{ROLE_NAME[o.role]} · {PLAN_INFO[o.plan].name}</span>
+    <section className="card"><h2>Empresas</h2><div className="list">{a.orgs.map((o) => <div key={o.id} className={`row ${o.id === org.id ? 'on' : ''}`}><strong>{o.name}</strong><span className="muted small">{ROLE_NAME[o.role]}{PLANES_ABIERTOS ? '' : ` · ${PLAN_INFO[o.plan].name}`}</span>
       {o.id === org.id ? <span className="pill2 ok">Abierta</span> : <button className="btn small" onClick={() => a.selectOrg(o.id)}>Abrir</button>}</div>)}</div>
       {cloud && <div className="inline"><input value={nueva} onChange={(e) => setNueva(e.target.value)} placeholder="Nombre de otra empresa" aria-label="Nombre de la nueva empresa" /><button className="btn" disabled={busy} onClick={() => void crear()}>Crear empresa</button></div>}</section>
     <section className="card"><h2>Ayuda</h2><p className="muted">El recorrido te muestra en cinco pasos cómo cargar tu finca, dibujarla, registrar una cura, ver la carencia y preguntarle a Piche.</p>

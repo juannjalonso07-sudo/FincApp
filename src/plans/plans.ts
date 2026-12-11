@@ -6,9 +6,15 @@ export const PLAN_INFO = {
   pro: { name: 'Pro', maxFincas: Infinity, regionalPrices: true, exportReports: true, pichePorMes: 300 },   // mismo tope que public.piche_limite
 } as const
 
+/** Planes abiertos por ahora (11/12/2026, pedido de Juan): mientras la gente prueba la app, todos tienen lo del Pro
+ *  (fincas y empresas sin límite, pizarra de precios, reportes en PDF y Excel) y la pantalla Plan dice "Próximamente".
+ *  Piche NO: sigue con el tope de su plan pagado (`org.plan`). Igual que `private.ajustes.planes_abiertos` en la base:
+ *  para volver a cobrar, poner las dos en false. */
+export const PLANES_ABIERTOS = true
+
 export type Feature = 'regionalPrices' | 'exportReports'
-export const canUse = (plan: Plan, f: Feature) => PLAN_INFO[plan][f]
-export const fincasLeft = (plan: Plan, current: number) => Math.max(0, PLAN_INFO[plan].maxFincas - current)
+export const canUse = (plan: Plan, f: Feature) => PLANES_ABIERTOS || PLAN_INFO[plan][f]
+export const fincasLeft = (plan: Plan, current: number) => PLANES_ABIERTOS ? Infinity : Math.max(0, PLAN_INFO[plan].maxFincas - current)
 
 export const ROLE_NAME: Record<Role, string> = { owner: 'Dueño', manager: 'Encargado' }
 
