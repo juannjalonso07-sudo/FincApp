@@ -59,7 +59,9 @@ const SHOTS = process.env.SHOTS
   await p.click('[data-cell] >> nth=0'); ok('hileras y tipo de plantación guardados', (await p.inputValue('label:has-text("Cantidad de hileras") input')) === '40' && (await p.inputValue('label:has-text("Tipo de plantación") input')) === 'Tresbolillo')
   await p.goto('http://localhost:4173/#/fincas')
   await p.reload(); await p.waitForSelector('h1'); ok('recargar mantiene la pantalla (Fincas)', await p.isVisible('h1:has-text("Fincas")'))
-  await p.fill('label:has-text("Nombre") input', 'Segunda'); await p.click('button:has-text("Guardar finca")'); ok('plan Gratis bloquea 2ª finca', await p.isVisible('text=Pasá al plan Pro'))
+  await p.goto('http://localhost:4173/#/plan'); await p.waitForSelector('h1:has-text("Plan")')
+  ok('planes abiertos: la pantalla Plan dice Próximamente y no ofrece pagar', await p.isVisible('text=Próximamente') && !(await p.isVisible('text=Pasar a Pro con Mercado Pago')) && !(await p.isVisible('.plan-badge')))
+  await p.goto('http://localhost:4173/#/fincas'); await p.waitForSelector('h1:has-text("Fincas")')
   await nav('Mapa'); await p.waitForSelector('.leaflet-container'); ok('mapa Leaflet cargado', await p.isVisible('.leaflet-container'))
   await p.click('button:has-text("Dibujar contorno")'); const m = await p.locator('.map').boundingBox()
   await p.click('button:has-text("Cancelar")'); for (let z = 0; z < 6; z++) { await p.click('.leaflet-control-zoom-in'); await p.waitForTimeout(300) }
@@ -151,7 +153,8 @@ const SHOTS = process.env.SHOTS
   await p.click('.row:has-text("Empaque del Valle") button:has-text("Marcar recibida")'); await p.waitForTimeout(200); ok('estado de entrega avanza', await p.isVisible('.row:has-text("Empaque del Valle") >> text=Recibida'))
   await nav('Riego'); await p.click('[role=tab]:has-text("Turnos")'); for (const d of ['Lun', 'Mié', 'Vie']) await p.click(`.chip:has-text("${d}")`); await p.click('button:has-text("Agregar turno")'); await p.waitForTimeout(200)
   ok('turno en la grilla semanal', (await p.locator('.wslot').count()) === 3); await shot('turnos')
-  await nav('Reportes'); ok('reportes: resumen visible y exportar pide Pro', await p.isVisible('text=Exportar es parte del plan Pro') && await p.isVisible('text=Aplicaciones fitosanitarias'))
+  await nav('Reportes'); ok('reportes: con los planes abiertos se puede exportar sin Pro', !(await p.isVisible('text=Exportar es parte del plan Pro')) && await p.isVisible('text=Aplicaciones fitosanitarias'))
+  { const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 15000 }), p.click('button:has-text("Descargar cuaderno de campo (PDF)")')]); ok('se descarga el cuaderno de campo en PDF', /\.pdf$/.test(dl.suggestedFilename())); await shot('reportes-pdf') }
   await nav('Curación'); await p.click('li:has-text("Captan"), li:has-text("Spinosad") >> button:has-text("Anular")').catch(() => {}); await p.waitForTimeout(200)
   ok('anular abre diálogo propio (no confirm del navegador)', await p.isVisible('.dialog')); await p.keyboard.press('Escape'); await p.waitForTimeout(150); ok('Esc cierra el diálogo', !(await p.isVisible('.dialog')))
   await p.goto('http://localhost:4173/#/legal?d=baja'); await p.waitForSelector('h1'); ok('botón de baja: página pública', await p.isVisible('h1:has-text("Botón de baja")'))

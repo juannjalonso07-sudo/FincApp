@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { validateFinca, validEmail, validPassword, friendlyAuthError } from '../src/ui/validate'
-import { canUse, fincasLeft, can } from '../src/plans/plans'
+import { PLAN_INFO, can } from '../src/plans/plans'
 
 describe('validaciones con mensajes claros', () => {
   it('acepta datos correctos y normaliza', () => {
@@ -16,8 +16,9 @@ describe('validaciones con mensajes claros', () => {
 })
 describe('planes y roles', () => {
   it('Gratis: 1 finca, sin pizarra ni reportes. Pro: todo', () => {
-    expect(fincasLeft('free', 1)).toBe(0); expect(fincasLeft('pro', 50)).toBe(Infinity)
-    expect(canUse('free', 'regionalPrices')).toBe(false); expect(canUse('pro', 'exportReports')).toBe(true)
+    // Lo que trae cada plan cuando se cobre (hoy están abiertos: ver tests/planes-abiertos.test.ts).
+    expect(PLAN_INFO.free.maxFincas).toBe(1); expect(PLAN_INFO.pro.maxFincas).toBe(Infinity)
+    expect(PLAN_INFO.free.regionalPrices).toBe(false); expect(PLAN_INFO.pro.exportReports).toBe(true)
   })
   it('el Encargado no administra', () => { expect(can.manageFincas('manager')).toBe(false); expect(can.loadOperations('manager')).toBe(true) })
 })
