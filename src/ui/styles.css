@@ -526,6 +526,15 @@ li.editando{background:var(--info-soft);border-radius:var(--r-sm)}
 .row.tarea{align-items:flex-start;flex-wrap:wrap}.row.tarea input[type=checkbox]{width:22px;min-height:22px;height:22px;margin-top:2px;flex:none}
 .row.tarea .grow{min-width:0;flex:1 1 180px}
 .row.tarea .acciones{display:flex;gap:var(--s3);margin-left:auto}
+/* Historial de cambios de una cura o cosecha (auditoría) */
+li.con-hist{flex-wrap:wrap}
+.hist-panel{flex-basis:100%;margin:var(--s2) 0 var(--s3);padding:var(--s3);border-left:3px solid var(--info);background:var(--surface2);border-radius:var(--r-sm)}
+.hist-panel h4{margin:0 0 var(--s2)}
+.hist>li{margin-bottom:var(--s2)}
+.hist ul{margin:2px 0 0;padding-left:1.1em}
+/* Cura: datos de "¿Cómo?" ya completos, en una tarjeta para pasar de un toque */
+.como-resumen{margin-top:var(--s3);display:flex;flex-direction:column;gap:var(--s2);padding:var(--s3);border-radius:var(--r-sm);background:var(--surface2);border:1px solid var(--line)}
+.fuente-met{display:flex;flex-wrap:wrap;gap:var(--s2);align-items:center}
 /* Historial del cuadro */
 .hc-tit{display:flex;gap:var(--s3);align-items:center}.hc-tit h2{margin:0}.hc-tit p{margin:0}
 .hc-sup{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:var(--s3);margin:var(--s3) 0}
