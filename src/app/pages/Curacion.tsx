@@ -14,6 +14,9 @@ import { ProductoFoto, ProductoForm } from '../productos'
 import { ubicacionFinca } from '../../domain/finca'
 import { climaParaCura, lugarClima } from '../climaCura'
 import { HistorialRegistro } from '../historial'
+import { Recetas } from '../recetas'
+import { responsableDeReceta } from '../../domain/recetas'
+import type { Receta } from '../../domain/types'
 import { CIELOS, DIRECCIONES, FORM_VACIO, MAQUINAS, camposAplicacion, camposAplicacionCorreccion, formDeCura, climaTexto, faltanDatos, sugerenciaDeUltima, validarAplicacion, type FormAplicacion } from '../../domain/aplicacion'
 
 export function Curacion({ go, preset }: Nav) {
@@ -22,6 +25,7 @@ export function Curacion({ go, preset }: Nav) {
   const [cq, setCq] = useState<Record<string, string[]>>({})   // por finca, los cuadros elegidos; sin entrada = toda la finca
   const [step, setStep] = useState(0), [cu, setCu] = useState<string[]>(preset?.fincaId ? [preset.fincaId] : []), [fecha, setFecha] = useState(todayISO())
   const saving = useRef(false), formRef = useRef<HTMLElement>(null)
+  const [recId, setRecId] = useState<string | null>(null)   // la receta que se está aplicando
   const [editId, setEditId] = useState<string | null>(null)   // la cura que se está corrigiendo; null = cura nueva
   const [ap, setAp] = useState<FormAplicacion>(FORM_VACIO), [apListo, setApListo] = useState(false)   // datos del cuaderno de campo; al llegar al paso se proponen los de la última cura
   const CLIMA: (keyof FormAplicacion)[] = ['viento', 'dir', 'temp', 'hum', 'cielo']
@@ -69,13 +73,20 @@ export function Curacion({ go, preset }: Nav) {
     const its = itemsFinales()
     const parcial = Object.keys(cuadrosAGuardar).length > 0
     // Al corregir se mandan todos los campos: `cuadros: {}` vuelve a "toda la finca" y los datos de la aplicación que se borraron se vacían (un patch no puede sacar un campo).
-    await store.patch('curacion', editId ?? uuidv7(), { fecha, cu, items: its, nota: nota.trim(), ...(parcial || editId ? { cuadros: cuadrosAGuardar } : {}), ...(editId ? camposAplicacionCorreccion(ap) : camposAplicacion(ap)) })
+    await store.patch('curacion', editId ?? uuidv7(), { fecha, cu, items: its, nota: nota.trim(), ...(parcial || editId ? { cuadros: cuadrosAGuardar } : {}), ...(editId ? camposAplicacionCorreccion(ap) : camposAplicacion(ap)), ...(recId && !editId ? { rec: recId } : {}) })
     const nq = Object.values(cuadrosAGuardar).reduce((s, l) => s + l.length, 0), verbo = editId ? 'corregida' : 'guardada'
     setOk(parcial && cu.length === 1 ? `Cura ${verbo} en ${nq} ${nq === 1 ? 'cuadro' : 'cuadros'} de ${resumen[0].nombre}.` : `Cura ${verbo} en ${cu.length} ${cu.length === 1 ? 'finca' : 'fincas'}${parcial ? ' (en algunas, solo los cuadros elegidos)' : ''}.`)
     limpiar()
     } finally { saving.current = false }
   }
-  function limpiar() { setMet(null); setAbierto(true); setStep(0); setCu([]); setCq({}); setItems([]); setNota(''); setNuevo(false); setAp(FORM_VACIO); setApListo(false); setFecha(todayISO()); setEditId(null); setErr(null) }
+  function limpiar() { setMet(null); setAbierto(true); setStep(0); setCu([]); setCq({}); setItems([]); setNota(''); setNuevo(false); setAp(FORM_VACIO); setApListo(false); setFecha(todayISO()); setEditId(null); setRecId(null); setErr(null) }
+  /** Arranca una cura nueva con lo que indicó la receta: finca, cuadros, productos y dosis, y el responsable técnico que la firmó. */
+  function aplicarReceta(r: { id: string; f: Receta }) {
+    limpiar(); setRecId(r.id); setCu([r.f.cu]); if (r.f.cuadros?.length) setCq({ [r.f.cu]: r.f.cuadros })
+    setItems(r.f.items.filter((i) => map[i.p]).map((i) => conLote({ p: i.p, dosis: String(i.dosis), plaga: i.plaga ?? '' })))
+    setAp({ ...sugerenciaDeUltima(curas), resp: responsableDeReceta(r.f), receta: r.f.nro ?? '' }); setApListo(true); setOk(null); setStep(1)
+    formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
   /** Carga una cura ya guardada en el asistente para corregirla. */
   function editar(c: Row<Cura>) {
     setEditId(c.id); setCu([...c.f.cu]); setCq(Object.fromEntries(Object.entries(c.f.cuadros ?? {}).filter(([id, l]) => c.f.cu.includes(id) && l.length)))
@@ -118,7 +129,8 @@ export function Curacion({ go, preset }: Nav) {
 
   const editando = editId ? curas.find((c) => c.id === editId) : undefined
   return <div className="page"><h1>Registrar cura</h1><p className="muted">Anotá qué aplicaste y dónde. La app calcula sola cuándo podés volver a cosechar.</p>
-    {!prods.length && !editId ? <ProductosVacio /> : <section className="card" ref={formRef}>{editId && <div className="banner info edicion" role="status"><span>Estás corrigiendo la cura del <strong>{fmtDate(editando?.f.fecha ?? fecha)}</strong>. Al guardar se recalcula la carencia.</span><button className="btn small ghost" onClick={limpiar}>Cancelar corrección</button></div>}<Steps labels={['¿Dónde?', '¿Qué aplicaste?', '¿Cómo?', 'Confirmar']} step={step} />
+    <Recetas onAplicar={aplicarReceta} />
+    {!prods.length && !editId ? <ProductosVacio /> : <section className="card" ref={formRef}>{recId && !editId && <div className="banner info edicion" role="status"><span>Estás aplicando una <strong>receta</strong>: ya vienen la finca, los productos, las dosis y el responsable técnico. Revisá y completá cómo se aplicó.</span><button className="btn small ghost" onClick={limpiar}>Cancelar</button></div>}{editId && <div className="banner info edicion" role="status"><span>Estás corrigiendo la cura del <strong>{fmtDate(editando?.f.fecha ?? fecha)}</strong>. Al guardar se recalcula la carencia.</span><button className="btn small ghost" onClick={limpiar}>Cancelar corrección</button></div>}<Steps labels={['¿Dónde?', '¿Qué aplicaste?', '¿Cómo?', 'Confirmar']} step={step} />
       {step === 0 && <><p>¿En qué fincas aplicaste?</p><div className="chips">{fincas.map((f) => <button key={f.id} className={`chip ${cu.includes(f.id) ? 'on' : ''}`} aria-pressed={cu.includes(f.id)} onClick={() => toggleFinca(f.id)}>{f.f.n}</button>)}</div>{!fincas.length && <Empty>Primero cargá una finca en “Fincas”.</Empty>}
         {cu.map((id) => { const qs = deFinca(id); if (!qs.length) return null
           return <div key={id}><h3>{fincas.find((f) => f.id === id)?.f.n}: ¿toda la finca o algunos cuadros?</h3>

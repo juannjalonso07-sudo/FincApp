@@ -4,7 +4,8 @@ import { AvisosCelular } from './AvisosCelular'
 import { AuthProvider, markPendingConsent, useAuth } from './AuthProvider'
 import { DataProvider, useData, useEjemplo, useSync } from './DataProvider'
 import { Recorrido } from './Recorrido'
-import { PLAN_INFO, ROLE_NAME, can } from '../plans/plans'
+import { PLAN_INFO, ROLE_NAME, can, type Role } from '../plans/plans'
+import { veTipo, creaTipo } from '../plans/roles'
 import { validEmail, validPassword } from '../ui/validate'
 import { rejectMessage } from '../sync/messages'
 import { setTheme, themePref } from '../ui/theme'
@@ -114,12 +115,20 @@ const PAGES: { k: string; t: string; main?: boolean; sec?: 'op' | 'cuenta'; ocul
   { k: 'fertilizacion', t: 'Fertilización' }, { k: 'monitoreo', t: 'Monitoreo' }, { k: 'stock', t: 'Stock' }, { k: 'entregas', t: 'Entregas' }, { k: 'costos', t: 'Costos' }, { k: 'riego', t: 'Riego' }, { k: 'cuadrillas', t: 'Cuadrillas' }, { k: 'tareas', t: 'Tareas' }, { k: 'mercado', t: 'Mercado' }, { k: 'reportes', t: 'Reportes' }, { k: 'cuadro', t: 'Historial del cuadro', oculta: true },
   { k: 'miembros', t: 'Equipo', sec: 'cuenta' }, { k: 'plan', t: 'Plan', sec: 'cuenta' }, { k: 'copias', t: 'Copias', sec: 'cuenta' }, { k: 'cuenta', t: 'Cuenta', sec: 'cuenta' },
 ]
+/** Para los roles nuevos (agrónomo, agrimensor): cada pantalla se muestra si el rol puede cargar su tipo de registro principal.
+ *  Fincas y Mapa, si puede ver fincas. Las que no figuran acá (Inicio, cuenta) se muestran siempre. */
+const TIPO_PAGINA: Record<string, { tipo: string; ver?: boolean }> = {
+  mapa: { tipo: 'finca', ver: true }, fincas: { tipo: 'finca', ver: true }, cuadro: { tipo: 'curacion', ver: true }, reportes: { tipo: 'curacion', ver: true },
+  curacion: { tipo: 'curacion' }, cosecha: { tipo: 'cosecha' }, fertilizacion: { tipo: 'fertilizacion' }, monitoreo: { tipo: 'monitoreo' }, stock: { tipo: 'movstock' },
+  entregas: { tipo: 'entrega' }, costos: { tipo: 'gasto' }, riego: { tipo: 'riego' }, cuadrillas: { tipo: 'servicio' }, tareas: { tipo: 'tarea' }, mercado: { tipo: 'precio' },
+}
+export const paginaVisible = (role: Role, k: string) => { const t = TIPO_PAGINA[k]; return !t || (t.ver ? veTipo(role, t.tipo) : creaTipo(role, t.tipo)) }
 function Shell() {
   const a = useAuth(); const { engine } = useData(), sync = useSync(), route = useRoute(), org = a.org!, ask = useConfirm(), ej = useEjemplo()
   const nav: Nav = { go: (p, pr) => go(p, { f: pr?.fincaId, c: pr?.cuadroId }), preset: route.params.f ? { fincaId: route.params.f, cuadroId: route.params.c } : undefined }
   const who = a.mode === 'local' ? 'Este equipo' : a.user?.name?.trim() || a.user?.email || 'Productor'
   const [dark, setDark] = useState(document.documentElement.dataset.theme === 'dark'), [more, setMore] = useState(false); const manual = !!themePref()
-  const items = PAGES.filter((p) => p.k !== 'miembros' || (can.manageMembers(org.role) && a.mode === 'cloud'))
+  const items = PAGES.filter((p) => (p.k !== 'miembros' || (can.manageMembers(org.role) && a.mode === 'cloud')) && paginaVisible(org.role, p.k))
   const page = items.some((p) => p.k === route.page) ? route.page : 'inicio'
   useEffect(() => { document.title = `${items.find((p) => p.k === page)?.t ?? 'FincApp'} · FincApp`; setMore(false) }, [page])
   const label = { idle: sync.pending ? `${sync.pending} sin enviar` : 'Todo guardado', syncing: 'Sincronizando…', offline: 'Sin conexión: tus datos se guardan en este equipo', auth: 'Volvé a iniciar sesión', error: sync.error && /acceso/.test(sync.error) ? sync.error : 'No se pudo sincronizar. Reintentamos solos.' }[sync.status]

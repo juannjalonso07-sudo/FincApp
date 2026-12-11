@@ -3,7 +3,7 @@ import { useAuth } from '../AuthProvider'
 import { ejemploDbName, useData, useEjemplo, useRecords } from '../DataProvider'
 import { abrirRecorrido } from '../Recorrido'
 import { go } from '../router'
-import { PLAN_INFO, ROLE_NAME, can } from '../../plans/plans'
+import { PLAN_INFO, ROLE_NAME, ROLE_DESC, ROLES_INVITAR, can, type Role } from '../../plans/plans'
 import { supabase } from '../../supabase/client'
 import { validEmail } from '../../ui/validate'
 import { useConfirm } from '../../ui/Dialog'
@@ -22,16 +22,17 @@ async function fn<T = any>(name: string, body: Record<string, unknown>): Promise
 }
 
 export function Miembros() {
-  const org = useAuth().org!; const [email, setEmail] = useState(''), [role, setRole] = useState<'manager' | 'owner'>('manager'), [link, setLink] = useState<string | null>(null), [err, setErr] = useState<string | null>(null), [copied, setCopied] = useState(false)
+  const org = useAuth().org!; const [email, setEmail] = useState(''), [role, setRole] = useState<Role>('manager'), [link, setLink] = useState<string | null>(null), [err, setErr] = useState<string | null>(null), [copied, setCopied] = useState(false)
   async function invite(e: FormEvent) {
     e.preventDefault(); setErr(null); setLink(null); if (!validEmail(email)) return setErr('Escribí un correo válido.')
     const { data, error } = await supabase!.rpc('create_invite', { p_org: org.id, p_email: email, p_role: role })
     if (error) return setErr('No se pudo crear la invitación. ¿Tenés conexión?'); setLink(`${location.origin}${location.pathname}?invite=${data}`)
   }
-  return <div className="page"><h1>Equipo</h1><p className="muted">El Encargado carga curaciones, riegos, cosechas y entregas, y puede cambiar variedad y estado de los cuadros. No puede crear ni quitar fincas ni administrar el plan.</p>
+  return <div className="page"><h1>Equipo</h1><p className="muted">Cada rol ve y carga solo lo suyo. Solo el Dueño crea o quita fincas, invita gente y ve la plata.</p>
+    <ul className="roles-lista">{ROLES_INVITAR.map((r) => <li key={r}><strong>{ROLE_NAME[r]}:</strong> {ROLE_DESC[r]}</li>)}</ul>
     <form className="card" onSubmit={invite} noValidate><h2>Invitar a una persona</h2>
       <div className="two"><label className="field"><span>Correo</span><input type="email" value={email} onChange={(e) => setEmail(e.target.value)} /></label>
-        <label className="field"><span>Rol</span><select value={role} onChange={(e) => setRole(e.target.value as any)}><option value="manager">Encargado</option><option value="owner">Dueño</option></select></label></div>
+        <label className="field"><span>Rol</span><select value={role} onChange={(e) => setRole(e.target.value as Role)}>{ROLES_INVITAR.map((r) => <option key={r} value={r}>{ROLE_NAME[r]}</option>)}</select><small className="muted">{ROLE_DESC[role]}</small></label></div>
       {err && <p className="err" role="alert">{err}</p>}<button className="btn primary">Crear invitación</button>
       {link && <div className="note ok" role="status"><p>Mandale este enlace (vence en 7 días y solo sirve para ese correo):</p><code>{link}</code>
         <p><button type="button" className="btn small" onClick={() => { navigator.clipboard?.writeText(link).then(() => setCopied(true)).catch(() => {}) }}>{copied ? 'Copiado' : 'Copiar enlace'}</button></p></div>}</form></div>

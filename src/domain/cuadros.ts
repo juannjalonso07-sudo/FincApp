@@ -152,3 +152,10 @@ export function validarHaNeta(neta: number | null, bruta: number): string | null
   return null
 }
 
+
+/** "Medida por Agrim. Gómez el 11/12/2026: 2,1 ha brutas, 1,9 netas". `med` lo pone el Agrimensor al certificar (ver can.certificarMedicion). */
+export function textoMedicion(c: Pick<Cuadro, 'ha' | 'han' | 'med'>): string {
+  if (!c.med) return ''
+  const [y, m, d] = c.med.f.split('-'), coma = (n: number) => String(n).replace('.', ',')
+  return `Medida por ${c.med.n} el ${d}/${m}/${y}: ${coma(c.ha)} ha brutas${c.han != null && c.han !== c.ha ? `, ${coma(c.han)} netas` : ''}.`
+}

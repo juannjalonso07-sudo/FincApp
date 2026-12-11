@@ -18,7 +18,7 @@ export interface Finca { n: string; dest: Dest; cols: number; rows: number; ha?:
  *  `hil`: cantidad de hileras del cuadro. `tplan`: tipo de plantación (tradicional, alta densidad, tresbolillo…). */
 /** Plano: `w`, `h` = casillas que ocupa en la grilla (1 si no está); `forma` = cómo se dibuja (ver FORMAS en cuadros.ts).
  *  `tipo`: si está, NO es un cuadro de cultivo sino un elemento del plano (entrada, pasillo, bomba, pileta…): no cuenta para curas, cosechas, riego ni hectáreas. */
-export interface Cuadro { finca_id: string; i: number; j: number; w?: number; h?: number; forma?: string; tipo?: string; nom?: string; ha: number; esp: string; var: string; anio: number; dens: number | null; estado: 'vacio' | 'joven' | 'produccion'; nota: string; cond?: string; pie?: string; viv?: string; dh?: number | null; dp?: number | null; hil?: number | null; tplan?: string; han?: number | null }
+export interface Cuadro { finca_id: string; i: number; j: number; w?: number; h?: number; forma?: string; tipo?: string; nom?: string; ha: number; esp: string; var: string; anio: number; dens: number | null; estado: 'vacio' | 'joven' | 'produccion'; nota: string; cond?: string; pie?: string; viv?: string; dh?: number | null; dp?: number | null; hil?: number | null; tplan?: string; han?: number | null; med?: Firma | null }
 /** Producto fitosanitario del propio productor. La carencia sale de la ETIQUETA del producto. */
 /** `plaga`: para qué se usa normalmente (se propone al cargar la cura). `foto`: foto del envase o la etiqueta, achicada, como `data:image/jpeg;base64,…`; sin foto se muestra una imagen predeterminada. */
 /** `pr`: precio por litro o kilo del envase (para Costos; null = sin cargar), en la moneda `prm` (pesos si no está). */
@@ -34,7 +34,7 @@ export interface ClimaCura { viento?: number; dir?: string; temp?: number; hum?:
 /** Datos del cuaderno de campo (BPA obligatorias de SENASA y GlobalG.A.P.). Todos opcionales: las curas viejas no los tienen.
  *  `hora`: hora de inicio (HH:MM). `apl`: quién aplicó (nombre completo). `resp`: responsable técnico que decidió y autorizó (nombre y matrícula).
  *  `receta`: número de receta agronómica (la piden algunas provincias). `maq`: máquina o equipo. `caldo`: volumen de caldo en litros por hectárea (null = se borró al corregir la cura). */
-export interface Curacion { fecha: string; cu: string[]; items: ItemCura[]; nota: string; cuadros?: Record<string, string[]>; hora?: string; apl?: string; resp?: string; receta?: string; maq?: string; caldo?: number | null; clima?: ClimaCura }
+export interface Curacion { fecha: string; cu: string[]; items: ItemCura[]; nota: string; cuadros?: Record<string, string[]>; hora?: string; apl?: string; resp?: string; receta?: string; maq?: string; caldo?: number | null; clima?: ClimaCura; rec?: string }   // rec: id de la receta que se aplicó
 export interface Cosecha { cu: string; fecha: string; dest: Dest; n: number; kgBin: number; carencia: { motivo: string; libre: string } | null; cuadrilla?: string | null; cuadros?: string[] }   // cuadros: de dónde salió la fruta; vacío o ausente = toda la finca
 export interface Bin { cosecha_id: string; kg: number | null }
 /** `cuadros`: los regados (vacío o ausente = toda la finca). `det`: m³ de cada cuadro. `m3ha`: m³ por hectárea.
@@ -79,7 +79,7 @@ export type UnidadServicio = 'ha' | 'hora' | 'jornal' | 'bin'
 export interface Servicio { fecha: string; cu: string; cuadros?: string[]; prov: string | null; provN?: string; labor: LaborServicio; laborN?: string; u: UnidadServicio; cant: number; tarifa: number | null; moneda: Moneda; nota?: string; carg?: { u?: string; n: string } }
 export type EstadoOk = 'aprobado' | 'rechazado' | 'pagado'
 /** Quién y cuándo. */
-export interface Firma { u: string; n: string; f: string }
+export interface Firma { u: string; n: string; f: string }   // quién (usuario y nombre) y cuándo (fecha ISO)
 /** Aprobación y pago de un Servicio. Solo el Dueño la escribe (owner_only en el servidor). Id: derivedId(servicioId, 'ok').
  *  Guarda una copia de lo aprobado (cant, tarifa, moneda, monto): si después se corrige la labor, vuelve a quedar por aprobar.
  *  `estado` null = se deshizo y vuelve a pendiente. `motivo`: por qué se rechazó. */
@@ -105,3 +105,8 @@ export interface Monitoreo { fecha: string; cu: string; lect?: LecturaTrampa[]; 
 export interface MovStock { fecha: string; tipo: 'compra' | 'ajuste'; clase: 'producto' | 'fertilizante'; p: string; cant: number; lote?: string; vto?: string; m?: string; prov?: string; doc?: string; nota?: string }
 /** Copia del lote en el ítem de la cura: `m` id de la compra, `l` lote, `vto` vencimiento. */
 export interface LoteUsado { m: string; l: string; vto?: string }
+
+/** Receta (orden de cura) que firma el Ingeniero agrónomo o el Dueño. El Encargado la aplica desde Curación y la cura guarda `rec`.
+ *  `cu`: finca; `cuadros`: vacío o ausente = toda la finca. `mat`: matrícula profesional; `nro`: n° de receta agronómica (si la provincia la pide).
+ *  `hasta`: hasta qué fecha conviene aplicarla (opcional). `anulada`: la retiró quien la firmó. */
+export interface Receta { fecha: string; cu: string; cuadros?: string[]; items: { p: string; dosis: number; plaga?: string }[]; motivo: string; nota?: string; firma: Firma; mat?: string; nro?: string; hasta?: string; anulada?: boolean }
