@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { cantidadPorHa, costosTemporada, enPesos, fmtMonto, gastoDeForm, porUnidad, temporadasCon, type Datos } from '../src/domain/costos'
+import { cantidadPorHa, costosTemporada, enMoneda, enPesos, historicoTemporadas, fmtMonto, gastoDeForm, porUnidad, temporadasCon, type Datos } from '../src/domain/costos'
+import { fmtCorto, marcas } from '../src/app/CostosHistorico'
 import type { Cuadro } from '../src/domain/types'
 
 const q = (id: string, finca_id: string, ha: number, extra: Partial<Cuadro> = {}) => ({ id, f: { finca_id, i: 0, j: 0, ha, esp: 'durazno', var: '', anio: 2015, dens: null, estado: 'produccion', nota: '', ...extra } as Cuadro })
@@ -79,5 +80,43 @@ describe('costos por cuadro', () => {
     expect(gastoDeForm({ ...f, fecha: '2027-01-01' }, '2026-12-09')).toHaveProperty('error')
     expect(gastoDeForm({ ...f, cat: '' }, '2026-12-09')).toHaveProperty('error')
     expect(fmtMonto({ ARS: 1234567, USD: -50 })).toBe('$\u00a01.234.567 + −US$\u00a050')
+  })
+})
+
+describe('costos entre temporadas', () => {
+  it('bins por cuadro y por finca; historico por empresa, finca y cuadro, de la más vieja a la más nueva', () => {
+    const d = base()
+    d.cosechas = [{ id: 'k1', f: { cu: 'F', fecha: '2026-01-10', dest: 'exportacion', n: 20, kgBin: 400, carencia: null, cuadros: ['a', 'b'] } },
+      { id: 'k2', f: { cu: 'F', fecha: '2027-01-10', dest: 'exportacion', n: 10, kgBin: 400, carencia: null, cuadros: ['a'] } }]
+    d.gastos = [{ id: 'g1', f: { fecha: '2025-08-01', cu: 'F', cat: 'combustible', desc: 'Gasoil', monto: 4000, moneda: 'ARS' } },
+      { id: 'g2', f: { fecha: '2026-08-01', cu: 'F', cuadros: ['a'], cat: 'servicios', desc: 'Asesor', monto: 30, moneda: 'USD' } }]
+    const r = costosTemporada(d, '2025/26')
+    expect(r.bins).toBe(20); expect(r.fincas[0].cuadros.map((q) => q.bins)).toEqual([15, 5])
+    const todo = historicoTemporadas(d, ['2026/27', '2025/26'])
+    expect(todo.map((p) => p.temporada)).toEqual(['2025/26', '2026/27'])
+    expect(todo[0]).toMatchObject({ ha: 9, kg: 8000, bins: 20, costo: { ARS: 4000 } })
+    const fin = historicoTemporadas(d, ['2025/26', '2026/27'], { finca: 'F' })
+    expect(fin.map((p) => p.ha)).toEqual([4, 4])
+    const a = historicoTemporadas(d, ['2025/26', '2026/27'], { finca: 'F', cuadro: 'a' })
+    expect(a.map((p) => p.bins)).toEqual([15, 10]); expect(a[0].costo).toEqual({ ARS: 3000 }); expect(a[1].costo).toEqual({ USD: 30 })
+    expect(historicoTemporadas(d, ['2025/26'], { finca: 'G' })[0]).toMatchObject({ ha: 5, kg: 0 })   // finca sin cuadros: usa sus ha
+  })
+
+  it('enMoneda: pesos y dólares se juntan solo con cotización', () => {
+    expect(enMoneda({ ARS: 1000 }, 'ARS')).toBe(1000)
+    expect(enMoneda({ ARS: 1000, USD: 1 }, 'ARS')).toBeNull()
+    expect(enMoneda({ ARS: 1000, USD: 1 }, 'ARS', 1000)).toBe(2000)
+    expect(enMoneda({ ARS: 1000 }, 'USD')).toBeNull()
+    expect(enMoneda({ ARS: 1000, USD: 1 }, 'USD', 500)).toBe(3)
+    expect(enMoneda({}, 'USD')).toBe(0)
+  })
+
+  it('marcas del eje redondas y montos cortos', () => {
+    expect(marcas(0)).toEqual([0, 1])
+    expect(marcas(730)).toEqual([0, 200, 400, 600, 800])
+    expect(marcas(1_150_000)).toEqual([0, 500000, 1000000, 1500000])
+    expect(fmtCorto(1_250_000, 'ARS')).toBe('$ 1,3 M')
+    expect(fmtCorto(34_000, 'USD')).toBe('US$ 34 mil')
+    expect(fmtCorto(8.25, 'bins')).toBe('8,3 bins')
   })
 })

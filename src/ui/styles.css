@@ -563,3 +563,29 @@ li.con-hist{flex-wrap:wrap}
 .stock-item { padding: .7rem 0; border-bottom: 1px solid var(--line) }
 .stock-item:last-child { border-bottom: 0 }
 .stock-item ul { margin: .35rem 0 .35rem 52px }
+
+/* Costos entre temporadas: barras SVG (costo naranja, ingreso azul; validados para daltonismo en claro y oscuro) */
+.historico{--serie-costo:#B26B00;--serie-ingreso:#1F6FA3;--serie-rinde:var(--monte-500)}
+:root[data-theme="dark"] .historico{--serie-costo:#D08A1E;--serie-ingreso:#3F9BD6;--serie-rinde:var(--brote-500)}
+.historico .seg{display:flex;gap:var(--s1);flex-wrap:wrap}
+.graf{margin:var(--s3) 0 var(--s2)}
+.graf figcaption{font-weight:600;font-size:var(--fs-sm);color:var(--ink2);margin-bottom:var(--s1)}
+.graf-leyenda{list-style:none;padding:0;margin:0 0 var(--s1);display:flex;gap:var(--s4);font-size:var(--fs-xs);color:var(--ink2)}
+.graf-leyenda li{display:flex;align-items:center;gap:6px}
+.graf-leyenda i{width:12px;height:12px;border-radius:3px;display:inline-block}
+.graf-leyenda i.serie-costo{background:var(--serie-costo)}.graf-leyenda i.serie-ingreso{background:var(--serie-ingreso)}
+.graf-lienzo{position:relative}
+.graf svg{display:block;max-width:100%;overflow:visible}
+.graf path.serie-costo{fill:var(--serie-costo)}.graf path.serie-ingreso{fill:var(--serie-ingreso)}.graf path.serie-rinde{fill:var(--serie-rinde)}
+.graf-eje line{stroke:var(--line);stroke-width:1}.graf-eje line.cero{stroke:var(--line-strong)}
+.graf-eje text,.graf-x,.graf-sd{font-size:12px;fill:var(--muted);font-variant-numeric:tabular-nums}
+.graf-sd{font-style:italic}
+.graf-foco{fill:var(--surface2)}
+.graf-hit{fill:transparent;cursor:pointer}
+.graf-tip{position:absolute;top:0;transform:translateX(-50%);background:var(--surface);border:1px solid var(--line-strong);border-radius:var(--r-sm);box-shadow:var(--shadow-2);padding:var(--s2) var(--s3);font-size:var(--fs-xs);display:grid;gap:2px;white-space:nowrap;pointer-events:none;z-index:2;font-variant-numeric:tabular-nums}
+.graf-tip .ok{color:var(--ok)}.graf-tip .bad{color:var(--bad)}
+.graf-pie{margin-top:var(--s4);gap:var(--s2);flex-wrap:wrap}
+.historico .tabla-scroll.sola{display:block;margin-top:var(--s2)}
+.graf-tc{margin-top:var(--s3)}.graf-tc summary{cursor:pointer;font-weight:600;font-size:var(--fs-sm)}
+.tc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:var(--s2)}
+.tc-grid label{display:grid;gap:2px;font-size:var(--fs-xs);color:var(--muted)}

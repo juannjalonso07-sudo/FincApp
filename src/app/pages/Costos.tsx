@@ -9,6 +9,7 @@ import { fmtDate, temporada, todayISO } from '../../domain/dates'
 import type { CatGasto, Gasto, Moneda } from '../../domain/types'
 import type { RiegoCfg } from '../../domain/riego'
 import { derivedId, uuidv7 } from '../../lib/ids'
+import { CostosHistorico } from '../CostosHistorico'
 import { CuadroPicker, Empty, Field, PrecioEnLinea as Precio, nombresCuadros } from '../ui'
 
 const CLAVE_TC = 'fincapp.costos.tc'
@@ -21,10 +22,10 @@ export function Costos({ preset }: Nav) {
   const { store } = useData(), ask = useConfirm(), plata = useVerPlata()   // el Encargado carga gastos pero no ve montos ni totales
   const fincas = useFincas(), cuadros = useCuadros(), curas = useCuras(), { rows: prods, map: productos } = useProductos(), ferts = useFertilizaciones(), { rows: fprods, map: fertilizantes } = useFertilizantes()
   const cosechas = useCosechas(), cuadrillas = useCuadrillas(), riegos = useRiegos(), riegoCfg = useRows<RiegoCfg>('riegocfg'), entregas = useEntregas(), gastos = useRows<Gasto>('gasto'), servicios = useServicios(), serviciosOk = useServiciosOk()
-  const datos = { fincas, cuadros, curas, productos, ferts, fertilizantes, cosechas, cuadrillas, riegos, riegoCfg, entregas, gastos, servicios, serviciosOk }
-  const temps = useMemo(() => temporadasCon(datos, todayISO()), [curas, ferts, cosechas, riegos, entregas, gastos, servicios])
+  const datos = useMemo(() => ({ fincas, cuadros, curas, productos, ferts, fertilizantes, cosechas, cuadrillas, riegos, riegoCfg, entregas, gastos, servicios, serviciosOk }), [fincas, cuadros, curas, productos, ferts, fertilizantes, cosechas, cuadrillas, riegos, riegoCfg, entregas, gastos, servicios, serviciosOk])
+  const temps = useMemo(() => temporadasCon(datos, todayISO()), [datos])
   const [temp, setTemp] = useState(temporada(todayISO()))
-  const res = useMemo(() => costosTemporada(datos, temp), [fincas, cuadros, curas, productos, ferts, fertilizantes, cosechas, cuadrillas, riegos, riegoCfg, entregas, gastos, servicios, serviciosOk, temp])
+  const res = useMemo(() => costosTemporada(datos, temp), [datos, temp])
   const [tcTxt, setTcTxt] = useState(() => localStorage.getItem(CLAVE_TC) ?? ''), tc = num(tcTxt)
   useEffect(() => { if (tc && tc > 0) localStorage.setItem(CLAVE_TC, tcTxt); else if (!tcTxt.trim()) localStorage.removeItem(CLAVE_TC) }, [tcTxt])
   const hayUSD = [res.costo, res.ingreso].some((a) => a.USD)
@@ -115,6 +116,8 @@ export function Costos({ preset }: Nav) {
       {fz.serviciosPorAprobar > 0 && <li>{fz.serviciosPorAprobar === 1 ? 'Una labor de terceros está' : `${fz.serviciosPorAprobar} labores de terceros están`} por aprobar{vacio(fz.montoPorAprobar) ? '' : ` (${fmtMonto(fz.montoPorAprobar)})`}{fz.serviciosSinTarifa ? `, ${fz.serviciosSinTarifa} sin tarifa` : ''}: no suman hasta que se aprueban. <a href="#/cuadrillas">Ir a Cuadrillas</a>.</li>}
       {fz.entregasSinPrecio > 0 && <li>Precio de {fz.entregasSinPrecio} {fz.entregasSinPrecio === 1 ? 'entrega' : 'entregas'} ({fz.kgSinPrecio.toLocaleString('es-AR')} kg): esos kilos todavía no suman ingresos.</li>}
     </ul></div>}
+
+    {fincas.length > 0 && <CostosHistorico datos={datos} temps={temps} tcHoy={tc && tc > 0 ? tc : null} />}
 
     {!fincas.length ? <Empty>Primero cargá una finca en “Fincas”.</Empty> : res.fincas.map((F) => <FincaCard key={F.id} F={F} nombre={nombre(F.id)} cuadros={cuadros} cols={cols(F.id)} tc={hayUSD ? tc : null} />)}
 
